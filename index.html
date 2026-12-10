@@ -579,6 +579,16 @@
             <span class="text-slate-400">Pico recorrido (0%–100%):</span>
             <span id="stPeakSummary" class="text-amber-300 font-bold">M_max: 76.2 N·m · N_top: 12.9 kgf (FS mín 9.3x)</span>
           </div>
+
+          <div id="recoCard" class="rounded-lg bg-slate-900/90 border border-emerald-500/40 px-2.5 py-2 font-mono-tech text-[10.5px] flex flex-col gap-1.5">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-bold text-emerald-300">Recomendación automática de anclaje</span>
+              <button id="recoApplyBtn" type="button" class="px-2 py-0.5 rounded bg-emerald-600/30 hover:bg-emerald-600/50 border border-emerald-500/50 text-emerald-200 font-bold">Aplicar</button>
+            </div>
+            <div id="recoMain" class="text-slate-200">—</div>
+            <div id="recoTable" class="grid grid-cols-4 gap-1 text-center text-[10px]"></div>
+            <div id="recoNote" class="text-slate-400 text-[10px] leading-snug"></div>
+          </div>
         </div>
 
         <!-- 4. Diagrama de Momentos y Cortantes -->
@@ -645,14 +655,14 @@
           shortLabel: 'GRIFEMA GB1004 (420 mm)',
           numArms: 2,
           L1: 21.0,
-          L2: 15.0,
+          L2: 15.5,
           L3: 0.0,
           p0X: 2.0,
           barSepZ: 11.4,
           armMass: 2.3,
           minVesaW: 75,
           maxVesaW: 400,
-          specs: 'Ext: 48–420 mm | Tilt: +5° / -18° | SOLO 2 TRAMOS (L1=21 cm doble + L2=15 cm único) anclado centrado en pared fondo (X=48,5 cm)',
+          specs: 'Ext: 48–420 mm | Tilt: +5° / -18° | SOLO 2 TRAMOS (L1=21 cm doble + L2=15,5 cm único) anclado centrado en pared fondo (X=48,5 cm)',
         },
       };
 
@@ -3885,16 +3895,66 @@
         }
       }
 
+      // Recomendador: dimensiona el tornillo (clase 5.8, fy=400 MPa, FS>=2,5 sobre Von Mises) y el sustrato
+      // (arrancamiento: capacidad/N_top_pico >= 4) con el PICO del recorrido completo.
+      const RECO_BOLTS = [['M6', 20.1], ['M8', 36.6], ['M10', 58.0]];
+      const RECO_WALLS = [['Tablero madera 22 mm', 95], ['Ladrillo hueco', 120], ['Ladrillo macizo', 250], ['Hormigón armado', 450]];
+      let lastReco = null;
+      function updateAnchorRecommendation() {
+        const g = 9.80665, p = peakTrajectoryStress;
+        if (!p || !p.maxNtop === undefined) return;
+        const FY = 400, FS_BOLT = 2.5, FS_WALL = 4.0;
+        const boltRows = RECO_BOLTS.map(([n, As]) => {
+          const vm = Math.sqrt(Math.pow(p.maxNtop / As, 2) + 3 * Math.pow(p.maxV / As, 2));
+          return { n, As, vm, fs: FY / Math.max(0.01, vm) };
+        });
+        const wallRows = RECO_WALLS.map(([n, kgf]) => ({ n, kgf, fs: (kgf * g) / Math.max(1, p.maxNtop) }));
+        const bolt = boltRows.find((r) => r.fs >= FS_BOLT) || boltRows[boltRows.length - 1];
+        const wall = wallRows.find((r) => r.fs >= FS_WALL) || wallRows[wallRows.length - 1];
+        const boltOK = bolt.fs >= FS_BOLT, wallOK = wall.fs >= FS_WALL;
+        lastReco = { bolt, wall };
+        const selBolt = boltRows.find((r) => Math.abs(r.As - stressCfg.boltAs) < 0.5);
+        const selWall = wallRows.find((r) => r.kgf === stressCfg.anchorMaxKgf);
+        const selOK = selBolt && selWall && selBolt.fs >= FS_BOLT && selWall.fs >= FS_WALL;
+        const mainEl = document.getElementById('recoMain');
+        if (!mainEl) return;
+        mainEl.innerHTML = `Recomendado: <b class="text-emerald-300">4 × ${bolt.n}</b> (σVM pico ${bolt.vm.toFixed(0)} MPa, FS ${bolt.fs.toFixed(1)}) en <b class="text-emerald-300">${wall.n}</b> (FS arrancamiento ${wall.fs.toFixed(1)})${boltOK && wallOK ? '' : ' <b class="text-rose-400">⚠ ni el máximo disponible alcanza el FS requerido</b>'}`;
+        const cellCls = (ok) => (ok ? 'text-emerald-300' : 'text-rose-400');
+        document.getElementById('recoTable').innerHTML =
+          boltRows.map((r) => `<div class="bg-slate-950 border border-slate-800 rounded p-1"><div class="text-slate-400">${r.n}</div><div class="${cellCls(r.fs >= FS_BOLT)}">FS ${r.fs.toFixed(1)}</div></div>`).join('') +
+          `<div class="bg-slate-950 border border-slate-800 rounded p-1"><div class="text-slate-400">σVM</div><div class="text-slate-200">${bolt.vm.toFixed(0)}</div></div>` +
+          wallRows.map((r) => `<div class="bg-slate-950 border border-slate-800 rounded p-1 col-span-1"><div class="text-slate-400 truncate" title="${r.n}">${r.n.split(' ')[0]}</div><div class="${cellCls(r.fs >= FS_WALL)}">FS ${r.fs.toFixed(1)}</div></div>`).join('');
+        const barTxt = p.maxBarUtil !== undefined ? `Barras: utilización pico ${(p.maxBarUtil * 100).toFixed(0)}%${p.maxBarUtil > 0.8 ? ' ⚠ revisar sección' : ' (OK)'}. ` : '';
+        document.getElementById('recoNote').textContent =
+          `${barTxt}Pico del recorrido: N_top ${(p.maxNtop / g).toFixed(1)} kgf · V_bolt ${(p.maxV / g).toFixed(1)} kgf · M_flex ${p.maxM.toFixed(1)} N·m. Actual: ${selOK ? 'CUMPLE' : 'NO CUMPLE'} con la selección vigente. Criterio: tornillo clase 5.8 (fy 400 MPa) FS≥${FS_BOLT}; sustrato FS≥${FS_WALL}.`;
+        document.getElementById('recoCard').style.borderColor = selOK ? 'rgba(16,185,129,0.5)' : 'rgba(244,63,94,0.6)';
+      }
+      document.addEventListener('DOMContentLoaded', () => {
+        const btn = document.getElementById('recoApplyBtn');
+        if (!btn) return;
+        btn.addEventListener('click', () => {
+          if (!lastReco) return;
+          const sb = document.getElementById('stBoltMetric'), sw = document.getElementById('stWallAnchorMax');
+          sb.value = String(lastReco.bolt.As.toFixed(1)); sw.value = String(lastReco.wall.kgf);
+          sb.dispatchEvent(new Event('change', { bubbles: true })); sw.dispatchEvent(new Event('change', { bubbles: true }));
+          sb.dispatchEvent(new Event('input', { bubbles: true })); sw.dispatchEvent(new Event('input', { bubbles: true }));
+        });
+      });
+
       function computeTrajectoryStressEnvelope() {
-        let maxM = 0, maxNtop = 0, minFS = 999;
+        let maxM = 0, maxNtop = 0, minFS = 999, maxV = 0, maxBarUtil = 0, maxNbot = 0, maxCwall = 0;
         for (let i = 0; i <= 32; i++) {
           const st = solveKinematics(getPoseAtT(i / 32), { allowAutoPivotAlpha: true });
           const m = st.mechanics;
           if (m.M_flex > maxM) maxM = m.M_flex;
           if (m.N_top > maxNtop) maxNtop = m.N_top;
           if (m.safetyFactor < minFS) minFS = m.safetyFactor;
+          if (m.V_bolt > maxV) maxV = m.V_bolt;
+          if (m.N_bot > maxNbot) maxNbot = m.N_bot;
+          if (m.C_wall > maxCwall) maxCwall = m.C_wall;
+          maxBarUtil = Math.max(maxBarUtil, m.arm1Stress.util, m.arm2Stress.util, hw.numArms === 3 ? m.arm3Stress.util : 0);
         }
-        peakTrajectoryStress = { maxM, maxNtop, minFS };
+        peakTrajectoryStress = { maxM, maxNtop, minFS, maxV, maxBarUtil, maxNbot, maxCwall };
       }
 
       function update3DTrajectoryCurve() {
@@ -4354,6 +4414,7 @@
         document.getElementById('stTau').textContent = `${m.tauBolt.toFixed(2).replace('.', ',')} MPa`;
         document.getElementById('stVonMises').textContent = `${m.vmBolt.toFixed(2).replace('.', ',')} / ${m.vmArmMax.toFixed(1).replace('.', ',')} MPa`;
 
+        updateAnchorRecommendation();
         document.getElementById('stPeakSummary').textContent =
           `M_max: ${peakTrajectoryStress.maxM.toFixed(1)} N·m · N_top: ${(peakTrajectoryStress.maxNtop / g).toFixed(1)} kgf (FS mín ${peakTrajectoryStress.minFS.toFixed(1)}x)`;
 
