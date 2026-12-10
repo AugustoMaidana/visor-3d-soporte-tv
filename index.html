@@ -174,7 +174,7 @@
           </label>
           <label class="inline-flex items-center gap-1 px-2 py-1 rounded bg-slate-800/90 border border-slate-700 cursor-pointer select-none text-slate-200">
             <input id="projScreenChk" type="checkbox" class="w-3 h-3 accent-sky-500" />
-            <span>Bajar pantalla proyector</span>
+            <span>🎬 Modo cine</span>
           </label>
         </div>
       </div>
@@ -2092,14 +2092,14 @@
         // ESCRITORIO (X = 32..148)
         const deskMat = new THREE.MeshStandardMaterial({ color: 0x181c24, roughness: 0.38, metalness: 0.25 });
         const deskEdgeMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.45 });
-        const deskMain = new THREE.Mesh(new THREE.BoxGeometry(116, 3.2, 56), deskMat);
-        deskMain.position.set(90, 75, 436);
+        const deskMain = new THREE.Mesh(new THREE.BoxGeometry(122, 3.2, 56), deskMat);
+        deskMain.position.set(87, 75, 436);
         deskMain.castShadow = true;
         envGroup.add(deskMain);
         [
-          [34, 458],
+          [28.5, 458],
           [146, 458],
-          [34, 414],
+          [28.5, 414],
           [146, 414],
         ].forEach(([dx, dz]) => {
           const dLeg = new THREE.Mesh(new THREE.BoxGeometry(3.2, 73.5, 3.2), deskEdgeMat);
@@ -2110,13 +2110,11 @@
         // Maletín Makita verde azulado entre escritorio y biblioteca (X = 160, Z = 442)
         const makitaStand = new THREE.Mesh(new THREE.BoxGeometry(22, 54, 34), deskMat);
         makitaStand.position.set(160, 27, 445);
-        envGroup.add(makitaStand);
         const makitaBox = new THREE.Mesh(
           new THREE.BoxGeometry(24, 13, 30),
           new THREE.MeshStandardMaterial({ color: 0x0d9488, roughness: 0.45 })
         );
         makitaBox.position.set(160, 60.5, 443);
-        envGroup.add(makitaBox);
 
         // BIBLIOTECA alta 5x4 (185 cm, X = 175..323)
         const shelfX0 = 175;
@@ -2190,7 +2188,6 @@
         // Altavoz + PERCHERO + bicicleta plegable azul claro frente a la biblioteca
         const towerSpeaker = new THREE.Mesh(new THREE.BoxGeometry(16, 86, 22), deskMat);
         towerSpeaker.position.set(336, 43, 450);
-        envGroup.add(towerSpeaker);
 
         // 5. SOFÁ 2, SOFÁ 1, SOFÁ 3 Y MESA RATONA SEGÚN IMAGE_8660BD.JPG
         const creamMat = new THREE.MeshStandardMaterial({ color: 0xeee6d8, roughness: 0.82 });
@@ -2470,7 +2467,7 @@
         (() => {
           const rimM = new THREE.MeshStandardMaterial({ color: 0xd9dde3, metalness: 0.7, roughness: 0.3, transparent: true });
           const bulbM = new THREE.MeshBasicMaterial({ color: 0xfffbeb, transparent: true });
-          [[70, 150], [195, 150], [320, 150], [445, 150], [70, 410], [195, 410], [320, 410], [445, 410], [610, 100], [700, 200]].forEach(([lx, lz]) => {
+          [[70, 150], [195, 150], [320, 150], [445, 150], [70, 410], [195, 410], [320, 410], [445, 410], [603, 100], [603, 200], [687, 100], [687, 200]].forEach(([lx, lz]) => {
             const rim = registerEnvWall('ceiling', new THREE.Mesh(new THREE.CylinderGeometry(5.8, 6.4, 0.8, 24), rimM)); rim.position.set(lx, 247.7, lz);
             const bulb = registerEnvWall('ceiling', new THREE.Mesh(new THREE.CylinderGeometry(4.2, 4.2, 0.9, 24), bulbM)); bulb.position.set(lx, 247.5, lz);
           });
@@ -2858,7 +2855,7 @@
           };
           setDrop(6.5);
           sg.traverse((o) => { if (o.isMesh) o.castShadow = true; });
-          sg.position.set(prFx(fpCenterX), 233, 52.3);
+          sg.position.set(prFx(fpCenterX), 233, 49.3);
           envGroup.add(sg);
           // desplegar / recoger con animación suave
           let cur = 6.5, tgt = 6.5, raf = 0, from = 6.5, t0 = 0;
@@ -3082,6 +3079,191 @@
           photo('bw', 16, 20, [cx0 + 11, 12], 179.5, th - Math.PI / 2 + 0.0, null);
           photo('portrait', 18, 14, [cx0 + 8, 9], 129.5, th - Math.PI / 2, null);
           envGroup.add(cg2);
+        })();
+        // MOLDURAS, ARCOS Y PANELES ALZADOS DEL MUEBLE (coordenadas finales, frente del mueble en z=29)
+        (() => {
+          const mg = new THREE.Group();
+          const FZ = 29.5;   // frente de las puertas
+          const mAdd = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; mg.add(m); return m; };
+          const darkM = woodMat, lightM = woodTrimMat;
+          const bevel = (shape, depth, b) => new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelThickness: b, bevelSize: b, bevelSegments: 2, curveSegments: 14 });
+          const rrect = (w, h, r) => { const s = new THREE.Shape(); s.moveTo(-w / 2 + r, -h / 2); s.lineTo(w / 2 - r, -h / 2); s.quadraticCurveTo(w / 2, -h / 2, w / 2, -h / 2 + r); s.lineTo(w / 2, h / 2 - r); s.quadraticCurveTo(w / 2, h / 2, w / 2 - r, h / 2); s.lineTo(-w / 2 + r, h / 2); s.quadraticCurveTo(-w / 2, h / 2, -w / 2, h / 2 - r); s.lineTo(-w / 2, -h / 2 + r); s.quadraticCurveTo(-w / 2, -h / 2, -w / 2 + r, -h / 2); return s; };
+          // panel con cabeza "de campana" (puertas superiores del librero)
+          const shaped = (w, h, rise) => { const s = new THREE.Shape(); const x = w / 2, y = h / 2; s.moveTo(-x, -y); s.lineTo(x, -y); s.lineTo(x, y - rise - 2); s.bezierCurveTo(x, y - rise * 0.2, x * 0.7, y - rise * 0.9, x * 0.45, y - rise * 0.55); s.bezierCurveTo(x * 0.25, y - rise * 0.2, x * 0.2, y, 0, y); s.bezierCurveTo(-x * 0.2, y, -x * 0.25, y - rise * 0.2, -x * 0.45, y - rise * 0.55); s.bezierCurveTo(-x * 0.7, y - rise * 0.9, -x, y - rise * 0.2, -x, y - rise - 2); s.closePath(); return s; };
+          const raised = (cx, cy, w, h, shape) => {
+            const frame = mAdd(bevel(shape ? shaped(w, h, 8) : rrect(w, h, 1.2), 0.5, 0.45), lightM, cx, cy, FZ);
+            const inner = mAdd(bevel(shape ? shaped(w - 7, h - 7, 7) : rrect(w - 7, h - 7, 1.2), 0.5, 0.5), darkM, cx, cy, FZ + 0.8);
+            const core = mAdd(bevel(shape ? shaped(w - 13, h - 13, 6) : rrect(w - 13, h - 13, 0.8), 0.2, 0.3), lightM, cx, cy, FZ + 1.5);
+          };
+          // puertas del módulo central (97..177): inferior e superior
+          raised(137, 38, 60, 56, false);
+          raised(137, 165, 60, 50, false);
+          // librero derecho: puertas inferiores (324..364 y 369..449) y puertas dobles superiores con cabeza de campana
+          raised(344, 31, 34, 44, false);
+          raised(389, 31, 34, 44, false); raised(429, 31, 34, 44, false);
+          raised(389, 208, 36, 52, true); raised(429, 208, 36, 52, true);
+          // arcos: tímpano con hueco arqueado sobre el nicho superior del módulo central y moldura de arco
+          const archPlate = (x0, x1, y0, y1, rise) => {
+            const w = x1 - x0, h = y1 - y0, s = new THREE.Shape();
+            s.moveTo(0, 0); s.lineTo(w, 0); s.lineTo(w, h); s.lineTo(0, h); s.closePath();
+            const hole = new THREE.Path(); const m = 5;
+            hole.moveTo(m, 0); hole.lineTo(m, h - rise - 3); hole.absellipse(w / 2, h - rise - 3, w / 2 - m, rise, Math.PI, 0, true); hole.lineTo(w - m, 0); hole.lineTo(m, 0);
+            s.holes.push(hole);
+            const g = new THREE.ExtrudeGeometry(s, { depth: 1.6, bevelEnabled: true, bevelThickness: 0.4, bevelSize: 0.4, bevelSegments: 2, curveSegments: 28 });
+            const mesh = mAdd(g, darkM, x0, y0, FZ - 1.6);
+            const curve = new THREE.EllipseCurve(x0 + w / 2, y0 + h - rise - 3, w / 2 - m + 0.8, rise + 0.8, 0, Math.PI, false);
+            const pts = curve.getPoints(40).map((p) => new THREE.Vector3(p.x, p.y, FZ + 0.3));
+            mAdd(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 60, 0.85, 8, false), lightM, 0, 0, 0);
+          };
+          archPlate(103, 171, 198, 240, 15);
+          // pilastras acanaladas con basa y capitel junto a cada montante
+          const pil = (cx, y0, y1) => {
+            const h = y1 - y0;
+            mAdd(new THREE.BoxGeometry(8.6, 6, 2.2), lightM, cx, y0 + 3, 30.1);
+            mAdd(new THREE.BoxGeometry(8.6, 5, 2.2), lightM, cx, y1 - 2.5, 30.1);
+            mAdd(new THREE.BoxGeometry(7.4, h - 11, 1.2), darkM, cx, (y0 + y1) / 2, 30.3);
+            for (let i = -2; i <= 2; i++) mAdd(new THREE.BoxGeometry(0.7, h - 14, 0.5), new THREE.MeshStandardMaterial({ color: 0x2a0e06, roughness: 0.6 }), cx + i * 1.3, (y0 + y1) / 2, 31.0);
+          };
+          [[174.5, 10, 100], [322, 10, 100], [367, 10, 100], [452, 10, 100], [99.5, 10, 100], [174.5, 200, 238], [322, 200, 238]].forEach((p) => pil(p[0], p[1], p[2]));
+          // cornisa escalonada con óvolo + dentículos
+          const cx = (94 + 457) / 2, cw = 457 - 94;
+          mAdd(new THREE.BoxGeometry(cw + 2, 3, 36), lightM, cx, 248.8, 18);
+          mAdd(new THREE.BoxGeometry(cw, 2.2, 34.4), darkM, cx, 247, 17.2);
+          const cove = mAdd(new THREE.CylinderGeometry(2.1, 2.1, cw, 14), lightM, cx, 244.8, 33.0); cove.rotation.z = Math.PI / 2;
+          for (let x = 98; x < 454; x += 6) mAdd(new THREE.BoxGeometry(2.6, 2.2, 1.2), lightM, x, 242.6, 33.8);
+          // friso con paneles rehundidos bajo la cornisa (como en las fotos)
+          [[99, 171], [180, 316], [326, 362], [371, 447]].forEach(([a, b]) => { const w = b - a; mAdd(bevel(rrect(w, 13, 1.0), 0.4, 0.4), lightM, (a + b) / 2, 229, 29.4); mAdd(bevel(rrect(w - 6, 7, 0.8), 0.3, 0.3), darkM, (a + b) / 2, 229, 30.0); });
+          // zócalo moldurado
+          mAdd(new THREE.BoxGeometry(cw - 4, 7, 2.6), lightM, cx, 3.5, 30.2);
+          mAdd(new THREE.BoxGeometry(cw - 4, 1.6, 3.6), darkM, cx, 7.4, 30.6);
+          envGroup.add(mg);
+        })();
+        // COLUMNAS DE MÚSICA a ambos lados de la biblioteca + TORRE DE ORDENADOR bajo el escritorio (coordenadas finales)
+        (() => {
+          const cab = new THREE.MeshStandardMaterial({ color: 0x15171c, roughness: 0.32, metalness: 0.2 });
+          const cabSide = new THREE.MeshStandardMaterial({ color: 0x1c1f26, roughness: 0.5, metalness: 0.15 });
+          const cone = new THREE.MeshStandardMaterial({ color: 0x0b0c0f, roughness: 0.75 });
+          const alu = new THREE.MeshStandardMaterial({ color: 0xb4bbc4, roughness: 0.28, metalness: 0.9 });
+          const grill = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); g.fillStyle = '#0d0e12'; g.fillRect(0, 0, 64, 64); g.fillStyle = '#1b1d24'; for (let i = 0; i < 64; i += 4) for (let j = 0; j < 64; j += 4) { g.beginPath(); g.arc(i + 2, j + 2, 1.1, 0, 7); g.fill(); } const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(4, 10); return new THREE.MeshStandardMaterial({ map: t, roughness: 0.9 }); })();
+          const speaker = (cx) => {
+            const g = new THREE.Group();
+            const add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; g.add(m); return m; };
+            add(new THREE.BoxGeometry(20, 82, 26), cab, 0, 44, 0);                                    // caja
+            add(new THREE.BoxGeometry(22, 2.6, 28), cabSide, 0, 86.3, 0);                              // tapa
+            add(new THREE.BoxGeometry(22, 3, 28), cabSide, 0, 4.5, 0);                                 // zócalo
+            [[-8, -10], [8, -10], [-8, 10], [8, 10]].forEach(([fx, fz]) => add(new THREE.CylinderGeometry(1.5, 2, 3, 10), alu, fx, 1.5, fz));   // patas
+            add(new THREE.BoxGeometry(17.4, 74, 0.8), grill, 0, 44, -13.2);                            // rejilla frontal
+            [[58, 7.4], [34, 7.4]].forEach(([y, r]) => {                                               // woofers
+              add(new THREE.TorusGeometry(r, 0.7, 8, 28), alu, 0, y, -13.9);
+              const cn = add(new THREE.ConeGeometry(r - 0.6, 3.4, 28, 1, true), cone, 0, y, -13.2); cn.rotation.x = -Math.PI / 2;
+              add(new THREE.SphereGeometry(2.4, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), cone, 0, y, -12.2).rotation.x = -Math.PI / 2;
+            });
+            add(new THREE.TorusGeometry(2.7, 0.55, 8, 20), alu, 0, 76, -13.9);                       // tweeter
+            add(new THREE.SphereGeometry(2.1, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), cone, 0, 76, -13.4).rotation.x = -Math.PI / 2;
+            add(new THREE.CylinderGeometry(2.2, 2.2, 1.2, 16), new THREE.MeshStandardMaterial({ color: 0x050506 }), 0, 12, -13.4).rotation.x = Math.PI / 2;   // puerto bass-reflex
+            add(new THREE.BoxGeometry(5, 0.9, 0.3), alu, 0, 18, -13.6);                                // placa de marca
+            g.position.set(cx, 0, 539.5); envGroup.add(g);
+          };
+          speaker(396);       // izquierda de la biblioteca (ya existía)
+          speaker(178.5);     // derecha de la biblioteca (nueva)
+
+          // --- torre de ordenador bajo el escritorio, hacia el pilar ---
+          const pc = new THREE.Group();
+          const pAdd = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; pc.add(m); return m; };
+          const case_ = new THREE.MeshStandardMaterial({ color: 0x17191e, roughness: 0.45, metalness: 0.35 });
+          const mesh_ = new THREE.MeshStandardMaterial({ color: 0x0b0c0f, roughness: 0.9 });
+          const glass_ = new THREE.MeshStandardMaterial({ color: 0x0c1220, roughness: 0.08, metalness: 0.2, transparent: true, opacity: 0.55 });
+          pAdd(new THREE.BoxGeometry(21, 46, 44), case_, 0, 25, 0);                       // chasis
+          pAdd(new THREE.BoxGeometry(0.6, 40, 36), glass_, 10.8, 26, 1);                  // panel lateral de vidrio
+          pAdd(new THREE.BoxGeometry(17, 40, 0.6), mesh_, 0, 26, -22.3);                  // frontal de malla
+          [10, 16, 22, 28, 34, 40].forEach((y, i) => pAdd(new THREE.BoxGeometry(14, 0.5, 0.3), new THREE.MeshStandardMaterial({ color: 0x20232a }), 0, y + 3, -22.6));
+          pAdd(new THREE.CylinderGeometry(1.2, 1.2, 0.8, 14), new THREE.MeshStandardMaterial({ color: 0x9aa4b2, metalness: 0.9, roughness: 0.3 }), 0, 44, -22.4).rotation.x = Math.PI / 2;   // botón de encendido
+          pAdd(new THREE.SphereGeometry(0.45, 8, 6), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }), 3.2, 44, -22.8);
+          [-1.5, 0, 1.5].forEach((dx) => pAdd(new THREE.BoxGeometry(1.1, 0.5, 0.4), new THREE.MeshBasicMaterial({ color: 0x111111 }), -4 + dx * 1.6, 41.5, -22.7));
+          [[-8, -17], [8, -17], [-8, 17], [8, 17]].forEach(([fx, fz]) => pAdd(new THREE.CylinderGeometry(1.4, 1.4, 2, 8), mesh_, fx, 1, fz));
+          // luz RGB sutil tras el vidrio
+          const rgb = new THREE.Mesh(new THREE.BoxGeometry(0.3, 26, 2), new THREE.MeshBasicMaterial({ color: 0x7c3aed })); rgb.position.set(10.2, 26, -12); pc.add(rgb);
+          // cables hacia el escritorio
+          const cab1 = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(4, 8, 22), new THREE.Vector3(10, 30, 32), new THREE.Vector3(30, 60, 34), new THREE.Vector3(54, 72, 34)]), 24, 0.45, 6, false), new THREE.MeshStandardMaterial({ color: 0x0a0a0c, roughness: 0.7 }));
+          pc.add(cab1);
+          // maletín de herramientas (el que estaba junto a la biblioteca) apoyado sobre la torre
+          const kit = new THREE.Mesh(new THREE.BoxGeometry(22, 12, 28), new THREE.MeshStandardMaterial({ color: 0x0d9488, roughness: 0.45 })); kit.position.set(0, 54.2, 0); kit.castShadow = true; pc.add(kit);
+          [-7, 7].forEach((dz) => { const l = new THREE.Mesh(new THREE.BoxGeometry(1.6, 3, 2), new THREE.MeshStandardMaterial({ color: 0x0f172a })); l.position.set(0, 55, dz * 2.2); pc.add(l); });
+          pc.position.set(46, 0, 520); envGroup.add(pc);
+        })();
+        // MODO CINE: baja la pantalla, coloca la TV hacia los sofás, cierra puertas/ventanas con cortinas y baja la luz
+        (() => {
+          const chk = document.getElementById('projScreenChk');
+          if (!chk) return;
+          const baseHandler = chk.onchange;
+          // --- localizar elementos originales ---
+          const all = []; envGroup.traverse((o) => { if (o.isMesh) all.push(o); });
+          const parms = (o) => (o.geometry && o.geometry.parameters) || {};
+          const bbox = (o) => new THREE.Box3().setFromObject(o);
+          const origCurt = all.filter((o) => (o.geometry.type === 'CylinderGeometry' && Math.abs(parms(o).height - 218) < 0.5) || (o.geometry.type === 'TorusGeometry' && o.position.y > 90 && o.position.y < 94 && (Math.abs(parms(o).radius - 5.6) < 0.2 || Math.abs(parms(o).radius - 7.2) < 0.2)));
+          const pleats = all.filter((o) => o.geometry.type === 'BoxGeometry' && Math.abs(parms(o).height - 4.2) < 0.01);
+          const poms = all.filter((o) => o.geometry.type === 'SphereGeometry' && Math.abs(parms(o).radius - 0.85) < 0.01);
+          const slideGlass = all.filter((o) => o.geometry.type === 'BoxGeometry' && Math.abs(parms(o).height - 114) < 0.6 && parms(o).width < 1.4).sort((a, b) => parms(a).depth - parms(b).depth)[0];
+          const slideStile = all.filter((o) => o.geometry.type === 'BoxGeometry' && Math.abs(parms(o).height - 116) < 0.6 && parms(o).width < 3.2 && parms(o).width > 2.2).sort((a, b) => a.position.z - b.position.z)[0];
+          // --- cortinas (puerta terraza) ---
+          const lb = new THREE.Box3(); [slidingDoorLeaf1, slidingDoorLeaf2].forEach((l) => l && lb.expandByObject(l));
+          const dz0 = lb.min.z - 1, dz1 = lb.max.z + 1, dMid = (dz0 + dz1) / 2;
+          const pt = document.createElement('canvas'); pt.width = 128; pt.height = 64; const pg = pt.getContext('2d');
+          for (let i = 0; i < 128; i++) { const v = 0.78 + 0.22 * Math.abs(Math.sin(i / 128 * Math.PI * 9)); pg.fillStyle = `rgb(${Math.round(231 * v)},${Math.round(223 * v)},${Math.round(209 * v)})`; pg.fillRect(i, 0, 1, 64); }
+          const pTex = new THREE.CanvasTexture(pt); pTex.wrapS = pTex.wrapT = THREE.RepeatWrapping; pTex.repeat.set(6, 1);
+          const curtMat = new THREE.MeshStandardMaterial({ map: pTex, roughness: 0.9, side: THREE.DoubleSide });
+          const mkCurt = () => { const m = new THREE.Mesh(new THREE.BoxGeometry(3.2, 218, 1), curtMat); m.castShadow = true; m.visible = false; envGroup.add(m); return m; };
+          const cNear = mkCurt(), cFar = mkCurt();
+          // --- estor de la ventana ---
+          let wz0 = 0, wz1 = 0, wx = -1.4;
+          if (pleats.length) { const bb = new THREE.Box3(); pleats.forEach((p) => bb.expandByObject(p)); wz0 = bb.min.z + 4; wz1 = bb.max.z - 4; wx = (bb.min.x + bb.max.x) / 2 + 0.6; }
+          const bt = document.createElement('canvas'); bt.width = 32; bt.height = 128; const bg = bt.getContext('2d');
+          for (let j = 0; j < 128; j++) { const v = 0.88 + 0.12 * Math.sin(j * 1.9); bg.fillStyle = `rgb(${Math.round(240 * v)},${Math.round(234 * v)},${Math.round(220 * v)})`; bg.fillRect(0, j, 32, 1); }
+          const bTex = new THREE.CanvasTexture(bt); bTex.wrapS = bTex.wrapT = THREE.RepeatWrapping; bTex.repeat.set(1, 6);
+          const blind = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1, Math.max(10, wz1 - wz0)), new THREE.MeshStandardMaterial({ map: bTex, roughness: 0.9 }));
+          blind.visible = false; blind.position.set(wx, 200, (wz0 + wz1) / 2); envGroup.add(blind);
+          const BTOP = 203, BFULL = 116;
+          // --- hoja de ventana corredera ---
+          let sdz = 0;
+          if (slideGlass) { const bbG = bbox(slideGlass); sdz = (wz0 + 3 + (bbG.max.z - bbG.min.z) / 2) - (bbG.min.z + bbG.max.z) / 2; }
+          const slideBase = slideGlass ? slideGlass.position.z : 0, stileBase = slideStile ? slideStile.position.z : 0;
+          // --- hoja abierta de la puerta de entrada del comedor ---
+          const leafBase = openDiningLeaf.rotation.y;
+          const apply = (e) => {
+            // cortinas
+            const showNew = e > 0.004;
+            origCurt.forEach((o) => { o.visible = !showNew; });
+            const L = 12 + (dMid - dz0 - 12) * e;
+            cNear.visible = cFar.visible = showNew;
+            cNear.scale.z = L; cNear.position.set(2.4, 109, dz0 + L / 2);
+            cFar.scale.z = L; cFar.position.set(2.4, 109, dz1 - L / 2);
+            cNear.material.map.repeat.set(Math.max(1, L / 12), 1);
+            // estor
+            const bh = 12 + (BFULL - 12) * e;
+            blind.visible = showNew; blind.scale.y = bh; blind.position.y = BTOP - bh / 2;
+            pleats.forEach((p) => { p.visible = !showNew; });
+            // ventana corredera
+            if (slideGlass) slideGlass.position.z = slideBase + sdz * e;
+            if (slideStile) slideStile.position.z = stileBase + sdz * e;
+            // puerta de entrada
+            openDiningLeaf.rotation.y = leafBase + (Math.PI / 2) * e;
+            // luz
+            if (window.__PR && window.__PR.setCine) window.__PR.setCine(e);
+          };
+          apply(0);
+          let cur = 0, from = 0, tgt = 0, t0 = 0, raf = 0;
+          const step = () => {
+            const u = Math.min(1, (performance.now() - t0) / 2600), k = u * u * (3 - 2 * u);
+            cur = from + (tgt - from) * k; apply(cur);
+            if (u < 1) raf = requestAnimationFrame(step);
+          };
+          chk.onchange = () => {
+            if (baseHandler) baseHandler.call(chk);
+            from = cur; tgt = chk.checked ? 1 : 0; t0 = performance.now();
+            cancelAnimationFrame(raf); raf = requestAnimationFrame(step);
+            const pb = document.getElementById(chk.checked ? 'presetBtn2' : 'presetBtn0');
+            if (pb) pb.click();
+          };
         })();
       }
 
@@ -4271,10 +4453,10 @@
         door2OpenAmt += (state.targetDoor2 - door2OpenAmt) * blendDoor;
 
         if (slidingDoorLeaf1) {
-          slidingDoorLeaf1.position.z = hw.wallD + leafW / 2 + door1OpenAmt * leafTravel;
+          slidingDoorLeaf1.position.z = hw.wallD + leafW / 2 + door1OpenAmt * leafTravel * (1 - ((window.__PR && window.__PR.cine) || 0));
         }
         if (slidingDoorLeaf2) {
-          slidingDoorLeaf2.position.z = hw.wallD + 148 - leafW / 2 - door2OpenAmt * leafTravel;
+          slidingDoorLeaf2.position.z = hw.wallD + 148 - leafW / 2 - door2OpenAmt * leafTravel * (1 - ((window.__PR && window.__PR.cine) || 0));
         }
         if (nearCurtainGroup) {
           const pushCurtain = clamp((36 - state.P3.x) / 36, 0, 1) * clamp((state.maxY - (hw.wallD - 5)) / 25, 0, 1);
@@ -6343,7 +6525,7 @@
       [
         [70, 150], [195, 150], [320, 150], [445, 150],
         [70, 410], [195, 410], [320, 410], [445, 410],
-        [610, 100], [700, 200],
+        [603, 100], [603, 200], [687, 100], [687, 200],
       ].forEach(([lx, lz], i) => {
         const s = new THREE.SpotLight(0xffd7a0, 0, 380, 1.15, 0.85, 1.2);
         s.position.set(lx, 245, lz);
@@ -6407,6 +6589,9 @@
         treeLightB.intensity = n ? 0.6 : 0;
         bookLight.intensity = n ? 0.35 : 0;
         deskGlow.intensity = n ? 0.4 : 0;
+        PR.cineBase = [hemiLight, dirLight, diningFillLight, floorLampLight, bookLight, deskGlow].concat(downlights).map((l) => [l, l.intensity]);
+        PR.setCine = (c) => { PR.cine = c; PR.cineBase.forEach(([l, i]) => { l.intensity = i * (1 - 0.84 * c); }); };
+        if (PR.cine) PR.setCine(PR.cine);
         renderer.toneMappingExposure = n ? 1.15 : 0.95;
         if (PR.finalPass) PR.finalPass.uniforms.exposure.value = renderer.toneMappingExposure;
         scene.traverse((o) => {
