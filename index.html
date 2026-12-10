@@ -1473,14 +1473,14 @@
         const fpW = 114;
         const fpCenterX = fpX + fpW / 2;
 
-        const boiserieBack = registerWood(new THREE.Mesh(new THREE.BoxGeometry(fpW, 244, 5), woodMat), false);
-        boiserieBack.position.set(fpCenterX, 122, 2.5);
+        const boiserieBack = registerWood(new THREE.Mesh(new THREE.BoxGeometry(fpW, 244, 20), woodMat), false);
+        boiserieBack.position.set(fpCenterX, 122, 10);
 
         const boiserieFrame = registerWood(new THREE.Mesh(new THREE.BoxGeometry(fpW - 14, 122, 2.5), woodTrimMat), true);
-        boiserieFrame.position.set(fpCenterX, 166, 5.5);
+        boiserieFrame.position.set(fpCenterX, 166, 21.25);
 
 
-        buildWreath(fpCenterX, 174, 8, 13);
+        const fpWreath = buildWreath(fpCenterX, 174, 24.5, 13);
 
         const whiteMarbleMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.35 });
         const fpH = 98, fpD = 18;
@@ -1563,7 +1563,7 @@
         chamferGeo.rotateX(Math.PI / 2);
         const chamferMesh = registerWood(new THREE.Mesh(chamferGeo, woodMat), false);
         chamferMesh.position.set(rightCabX + rightMainW, 244, 0);
-        chamferMesh.castShadow = true;
+        chamferMesh.castShadow = true; chamferMesh.parent && chamferMesh.parent.remove(chamferMesh);
 
         const openBible = new THREE.Mesh(new THREE.BoxGeometry(16, 2.5, 11), whiteDecoMat);
         openBible.rotation.x = 0.25;
@@ -2829,41 +2829,42 @@
         (() => {
           const sg = new THREE.Group();
           const white = new THREE.MeshStandardMaterial({ color: 0xf2f2ee, roughness: 0.42, metalness: 0.05 });
-          const tube = new THREE.Mesh(new THREE.CylinderGeometry(4.3, 4.3, 168, 6), white);
+          const WC = 104 * ((prFx(fpX + fpW) - prFx(fpX)) / fpW) + 30;   // 15 cm a cada lado de la chimenea
+          const tube = new THREE.Mesh(new THREE.CylinderGeometry(4.3, 4.3, WC + 8, 6), white);
           tube.rotation.z = Math.PI / 2; tube.rotation.x = Math.PI / 6; sg.add(tube);
-          [-1, 1].forEach((s) => { const cap = new THREE.Mesh(new THREE.BoxGeometry(2.2, 8.2, 8.2), white); cap.position.x = s * 84.6; sg.add(cap); });
+          [-1, 1].forEach((s) => { const cap = new THREE.Mesh(new THREE.BoxGeometry(2.2, 8.2, 8.2), white); cap.position.x = s * (WC + 8.4) / 2; sg.add(cap); });
           const lc = document.createElement('canvas'); lc.width = 256; lc.height = 48;
           const lg = lc.getContext('2d'); lg.fillStyle = '#f2f2ee'; lg.fillRect(0, 0, 256, 48); lg.fillStyle = '#6b7280'; lg.font = 'bold 26px sans-serif'; lg.textBaseline = 'middle'; lg.fillText('✕ Phoenix', 8, 26);
           const logo = new THREE.Mesh(new THREE.PlaneGeometry(26, 4.8), new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(lc), roughness: 0.5 }));
-          logo.position.set(-62, -0.8, 4.4); logo.rotation.x = -0.1; sg.add(logo);
+          logo.position.set(-WC / 2 + 18, -0.8, 4.4); logo.rotation.x = -0.1; sg.add(logo);
           // lienzo: banda negra superior (18 cm) + superficie blanca mate; se estira al bajar
           const blackM = new THREE.MeshStandardMaterial({ color: 0x0b0b0c, roughness: 0.9, side: THREE.DoubleSide });
           const whiteM = new THREE.MeshStandardMaterial({ color: 0xf7f7f3, roughness: 0.85, side: THREE.DoubleSide });
-          const clothB = new THREE.Mesh(new THREE.PlaneGeometry(160, 1), blackM);   // fondo negro (banda superior + marco de 2 cm)
-          const clothW = new THREE.Mesh(new THREE.PlaneGeometry(156, 1), whiteM);   // superficie blanca inset 2 cm
-          const rod = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.15, 162, 10), white); rod.rotation.z = Math.PI / 2;
+          const clothB = new THREE.Mesh(new THREE.PlaneGeometry(WC, 1), blackM);   // fondo negro (banda superior + marco de 2 cm)
+          const clothW = new THREE.Mesh(new THREE.PlaneGeometry(WC - 4, 1), whiteM);   // superficie blanca inset 2 cm
+          const rod = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.15, WC + 2, 10), white); rod.rotation.z = Math.PI / 2;
           const ring = new THREE.Mesh(new THREE.TorusGeometry(2.0, 0.28, 6, 16), white);
           [clothB, clothW, rod, ring].forEach((m) => sg.add(m));
-          [-76, 80].forEach((cx) => {
+          [-WC / 2 + 4, WC / 2 - 4].forEach((cx) => {
             const ch = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 10, 6), metalMat); ch.position.set(cx, 9.5, 0); sg.add(ch);
             const hk = new THREE.Mesh(new THREE.TorusGeometry(1.1, 0.22, 6, 12), metalMat); hk.position.set(cx, 15.0, 0); sg.add(hk);
           });
-          const BORDER = 2, TOP = -4.6, FULL = 123;
+          const BORDER = 2, TOP = -4.6, FULL = 124;
           const setDrop = (h) => {
-            clothB.scale.y = Math.max(0.01, h); clothB.position.set(-0.5, TOP - h / 2, -1.7);
+            clothB.scale.y = Math.max(0.01, h); clothB.position.set(0, TOP - h / 2, -1.7);
             const wh = h - 2 * BORDER;
-            clothW.visible = wh > 0.05; clothW.scale.y = Math.max(0.01, wh); clothW.position.set(-0.5, TOP - h / 2, -1.62);
+            clothW.visible = wh > 0.05; clothW.scale.y = Math.max(0.01, wh); clothW.position.set(0, TOP - h / 2, -1.62);
             rod.position.set(0, TOP - h - 0.9, -2.0); ring.position.set(0, TOP - h - 3.6, -2.6);
           };
           setDrop(6.5);
           sg.traverse((o) => { if (o.isMesh) o.castShadow = true; });
-          sg.position.set(prFx(fpCenterX), 233, 9.5);
+          sg.position.set(prFx(fpCenterX), 233, 25.3);
           envGroup.add(sg);
           // desplegar / recoger con animación suave
           let cur = 6.5, tgt = 6.5, raf = 0, from = 6.5, t0 = 0;
           const step = (now) => {
             const u = Math.min(1, (performance.now() - t0) / 1400), e = u * u * (3 - 2 * u);
-            cur = from + (tgt - from) * e; setDrop(cur);
+            cur = from + (tgt - from) * e; setDrop(cur); if (typeof fpWreath !== 'undefined') fpWreath.visible = cur < 12;
             if (u < 1) raf = requestAnimationFrame(step);
           };
           const chk = document.getElementById('projScreenChk');
@@ -3048,6 +3049,39 @@
           cg.rotation.y = Math.PI + 0.2;      // mira hacia el escritorio (+Z)
           envGroup.add(cg);
           function V3m(x, y, z) { return new THREE.Vector3(x, y, z); }
+        })();
+        // MÓDULO TERMINAL EN CHAFLÁN (rincón con estantes abiertos, puerta diagonal y pilastra acanalada) — coordenadas finales
+        (() => {
+          const cx0 = prFx(rightCabX + rightMainW), cx1 = prFx(rightCabX + rightCabW), D = midCabD, H = 244;
+          const dx = cx1 - cx0, L = Math.hypot(dx, D), th = Math.atan2(D, dx);
+          const cg2 = new THREE.Group();
+          const triGeo = (t) => { const s = new THREE.Shape(); s.moveTo(cx0, 0); s.lineTo(cx1, 0); s.lineTo(cx0, -D); s.closePath(); const g = new THREE.ExtrudeGeometry(s, { depth: t, bevelEnabled: false }); g.rotateX(-Math.PI / 2); return g; };
+          const add = (geo, mat, x, y, z, parent) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; (parent || cg2).add(m); return m; };
+          [4, 58, 76, 128, 178, 238].forEach((sy) => add(triGeo(3), woodTrimMat, 0, sy - 1.5, 0));
+          add(triGeo(4), woodTrimMat, 0, 242, 0);
+          add(triGeo(4), woodMat, 0, 0, 0);
+          add(new THREE.BoxGeometry(dx, H, 2.4), woodMat, (cx0 + cx1) / 2, H / 2, 1.2);             // fondo
+          const dg2 = new THREE.Group(); dg2.position.set((cx0 + cx1) / 2, 0, D / 2); dg2.rotation.y = th; cg2.add(dg2);
+          add(new THREE.BoxGeometry(L, 4, 2.6), woodTrimMat, 0, 2, -1.3, dg2);                   // zócalo
+          add(new THREE.BoxGeometry(L - 4, 52, 2.4), woodMat, 0, 31, -1.2, dg2);                   // puerta diagonal
+          add(new THREE.BoxGeometry(L - 12, 38, 0.8), woodTrimMat, 0, 31, 0.3, dg2);              // panel alzado
+          add(new THREE.BoxGeometry(L - 8, 2, 1.4), woodTrimMat, 0, 59.5, 0.1, dg2);              // moldura sobre la puerta
+          add(new THREE.SphereGeometry(1.2, 10, 8), knobMat, L / 2 - 8, 33, 1.2, dg2);
+          // pilastra acanalada en la arista delantera (junto al módulo principal) y montante trasero
+          add(new THREE.BoxGeometry(5, H, 5), woodTrimMat, -L / 2 + 2.5, H / 2, -0.2, dg2);
+          for (let i = -1; i <= 1; i++) add(new THREE.BoxGeometry(0.7, H - 16, 0.5), woodMat, -L / 2 + 2.5 + i * 1.3, H / 2, 2.5, dg2);
+          add(new THREE.BoxGeometry(3, H, 3), woodTrimMat, L / 2 - 1.5, H / 2, -1, dg2);
+          add(new THREE.BoxGeometry(L + 2, 5, 3.4), woodTrimMat, 0, 241.5, -0.3, dg2);             // cornisa diagonal
+          // fotos enmarcadas sobre los estantes abiertos
+          const photo = (kind, w, h, lx, y, ry, mat) => {
+            const g = new THREE.Group();
+            add(new THREE.BoxGeometry(w + 2.6, h + 2.6, 1.6), new THREE.MeshStandardMaterial({ color: 0x1a0d08, roughness: 0.5 }), 0, 0, 0, g);
+            const pl = new THREE.Mesh(new THREE.PlaneGeometry(w, h), paintingMat1(kind)); pl.position.z = 0.85; g.add(pl);
+            g.position.set(lx[0], y + (h + 2.6) / 2, lx[1]); g.rotation.set(-0.12, ry, 0); cg2.add(g);
+          };
+          photo('bw', 16, 20, [cx0 + 11, 12], 179.5, th - Math.PI / 2 + 0.0, null);
+          photo('portrait', 18, 14, [cx0 + 8, 9], 129.5, th - Math.PI / 2, null);
+          envGroup.add(cg2);
         })();
       }
 
