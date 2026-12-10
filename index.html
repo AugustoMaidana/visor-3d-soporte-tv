@@ -1473,17 +1473,17 @@
         const fpW = 114;
         const fpCenterX = fpX + fpW / 2;
 
-        const boiserieBack = registerWood(new THREE.Mesh(new THREE.BoxGeometry(fpW, 244, 20), woodMat), false);
-        boiserieBack.position.set(fpCenterX, 122, 10);
+        const boiserieBack = registerWood(new THREE.Mesh(new THREE.BoxGeometry(fpW, 244, 29), woodMat), false);
+        boiserieBack.position.set(fpCenterX, 122, 14.5);
 
-        const boiserieFrame = registerWood(new THREE.Mesh(new THREE.BoxGeometry(fpW - 14, 122, 2.5), woodTrimMat), true);
-        boiserieFrame.position.set(fpCenterX, 166, 21.25);
+        const boiserieFrame = registerWood(new THREE.Mesh(new THREE.BoxGeometry(fpW - 14, 122, 1.6), woodTrimMat), true);
+        boiserieFrame.position.set(fpCenterX, 166, 29.8);
 
 
-        const fpWreath = buildWreath(fpCenterX, 174, 24.5, 13);
+        const fpWreath = buildWreath(fpCenterX, 174, 32.6, 13);
 
         const whiteMarbleMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.35 });
-        const fpH = 98, fpD = 18;
+        const fpH = 98, fpD = 34;
         const fpHearth = registerWood(new THREE.Mesh(new THREE.BoxGeometry(fpW - 12, 7, fpD + 6), whiteMarbleMat), false);
         fpHearth.position.set(fpCenterX, 3.5, fpD / 2 + 3);
 
@@ -1501,16 +1501,16 @@
           new THREE.BoxGeometry(fpW - 64, fpH - 25, 4),
           new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.9 })
         ), true);
-        firebox.position.set(fpCenterX, 7 + (fpH - 25) / 2, 7);
+        firebox.position.set(fpCenterX, 7 + (fpH - 25) / 2, 23);
 
         const emberGlow = new THREE.Mesh(
           new THREE.BoxGeometry(fpW - 72, 6, 6),
           new THREE.MeshBasicMaterial({ color: 0xf97316 })
         );
-        emberGlow.position.set(fpCenterX, 12, 11);
+        emberGlow.position.set(fpCenterX, 12, 27);
         emberGlow.visible = false;
         envGroup.add(emberGlow);
-        buildFireDetails(fpCenterX, fpW - 64, fpH - 25, 7, 9, 19.5);
+        buildFireDetails(fpCenterX, fpW - 64, fpH - 25, 7, 25, 35.5);
 
         const garland = new THREE.Mesh(
           new THREE.BoxGeometry(fpW - 12, 6, 7),
@@ -2858,7 +2858,7 @@
           };
           setDrop(6.5);
           sg.traverse((o) => { if (o.isMesh) o.castShadow = true; });
-          sg.position.set(prFx(fpCenterX), 233, 25.3);
+          sg.position.set(prFx(fpCenterX), 233, 41.0);
           envGroup.add(sg);
           // desplegar / recoger con animación suave
           let cur = 6.5, tgt = 6.5, raf = 0, from = 6.5, t0 = 0;
