@@ -2843,6 +2843,7 @@
             const ch = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 10, 6), metalMat); ch.position.set(cx, 9.5, 0); sg.add(ch);
             const hk = new THREE.Mesh(new THREE.TorusGeometry(1.1, 0.22, 6, 12), metalMat); hk.position.set(cx, 15.0, 0); sg.add(hk);
           });
+          let cur = 6.5;
           const BORDER = 2, TOP = -4.6, FULL = 124;
           const setDrop = (h) => {
             clothB.scale.y = Math.max(0.01, h); clothB.position.set(0, TOP - h / 2, -1.7);
@@ -2851,11 +2852,12 @@
             rod.position.set(0, TOP - h - 0.9, -2.0); ring.position.set(0, TOP - h - 3.6, -2.6);
           };
           setDrop(6.5);
+          window.__projScreen = { set: (e) => { cur = 6.5 + (FULL - 6.5) * e; setDrop(cur); } };
           sg.traverse((o) => { if (o.isMesh) o.castShadow = true; });
           sg.position.set(prFx(fpCenterX), 233, 49.3);
           envGroup.add(sg);
           // desplegar / recoger con animación suave
-          let cur = 6.5, tgt = 6.5, raf = 0, from = 6.5, t0 = 0;
+          cur = 6.5; let tgt = 6.5, raf = 0, from = 6.5, t0 = 0;
           const step = (now) => {
             const u = Math.min(1, (performance.now() - t0) / 1400), e = u * u * (3 - 2 * u);
             cur = from + (tgt - from) * e; setDrop(cur);
@@ -3347,6 +3349,7 @@
           const slideBase = slideGlass ? slideGlass.position.z : 0, stileBase = slideStile ? slideStile.position.z : 0;
           // --- hoja abierta de la puerta de entrada del comedor ---
           const leafBase = openDiningLeaf.rotation.y;
+          const ropeBase = { x: ropeStop.position.x, ry: ropeStop.rotation.y };
           const apply = (e) => {
             // cortinas
             const showNew = e > 0.004;
@@ -3365,51 +3368,46 @@
             if (slideStile) slideStile.position.z = stileBase + sdz * e;
             // puerta de entrada
             openDiningLeaf.rotation.y = leafBase + (Math.PI / 2) * e;
+            // la bola de cuerda rueda hacia el interior antes de que la hoja llegue a barrerla
+            const mv = Math.min(1, Math.max(0, (e - 0.01) / 0.13)), sm = mv * mv * (3 - 2 * mv);
+            ropeStop.position.x = ropeBase.x - 23 * sm; ropeStop.rotation.y = ropeBase.ry + 1.1 * sm;
             // luz
             if (window.__PR && window.__PR.setCine) window.__PR.setCine(e);
             (window.__cineLeds || []).forEach((l) => { l.mat.color.setHex(0x15151c).lerp(new THREE.Color(0x7c6bff), e); l.light.intensity = 1.6 * e; });
           };
           apply(0);
-          let cur = 0, from = 0, tgt = 0, t0 = 0, raf = 0;
+          let cur = 0, from = 0, tgt = 0, t0 = 0, raf = 0, tvActive = false;
+          const DUR = 14000;   // una sola línea de tiempo para todo: pantalla, TV, puertas, ventanas, cortinas, luz y LED
+          let savedParams = null;
+          const setInputs = () => { [['inXfinal', 'numXfinal', 'xFinal'], ['inYfinal', 'numYfinal', 'yFinal'], ['inThetaFinal', 'numThetaFinal', 'thetaFinal'], ['inAlphaFinal', 'numAlphaFinal', 'alphaFinal']].forEach(([a2, b2, k]) => { const ea = document.getElementById(a2), eb = document.getElementById(b2); if (ea) ea.value = params[k]; if (eb) eb.value = params[k]; }); };
           const step = () => {
-            const u = Math.min(1, (performance.now() - t0) / 5000), k = u * u * (3 - 2 * u);
+            const u = Math.min(1, (performance.now() - t0) / DUR), k = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
             cur = from + (tgt - from) * k; apply(cur);
+            if (window.__projScreen) window.__projScreen.set(cur);
+            if (tvActive) {
+              if (isPlaying) tvActive = false;
+              else { progress = 100 * cur; timeSlider.value = progress; progressBadge.textContent = `${progress.toFixed(1)}%`; }
+            }
             if (u < 1) raf = requestAnimationFrame(step);
+            else if (tvActive && tgt === 0 && savedParams) { Object.assign(params, savedParams); savedParams = null; setInputs(); computeTrajectoryStressEnvelope(); update3DTrajectoryCurve(); }
           };
-          // --- TV: despliegue lento hacia el sofá principal ---
-          let tvRaf = 0, savedParams = null;
-          const setInputs = () => { [['inXfinal', 'numXfinal', 'xFinal'], ['inYfinal', 'numYfinal', 'yFinal'], ['inThetaFinal', 'numThetaFinal', 'thetaFinal'], ['inAlphaFinal', 'numAlphaFinal', 'alphaFinal']].forEach(([a, b2, k]) => { const ea = document.getElementById(a), eb = document.getElementById(b2); if (ea) ea.value = params[k]; if (eb) eb.value = params[k]; }); };
-          const tweenProgress = (to, ms, done) => {
-            cancelAnimationFrame(tvRaf); const p0 = progress, t1 = performance.now();
-            const tick = () => {
-              if (isPlaying) return;
-              const u = Math.min(1, (performance.now() - t1) / ms), k = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
-              progress = p0 + (to - p0) * k; timeSlider.value = progress; progressBadge.textContent = `${progress.toFixed(1)}%`;
-              if (u < 1) tvRaf = requestAnimationFrame(tick); else if (done) done();
-            };
-            tvRaf = requestAnimationFrame(tick);
-          };
-          const tvOn = () => {
+          const tvPrepare = () => {
             const g = smartPresets && smartPresets[2];
-            if (!g || poseMode === 'free') { const pb = document.getElementById('presetBtn2'); if (pb) pb.click(); return; }
+            if (!g || poseMode === 'free') return false;
             isPlaying = false; syncPlayBtn();
             if (!savedParams) savedParams = { xFinal: params.xFinal, yFinal: params.yFinal, thetaFinal: params.thetaFinal, alphaFinal: params.alphaFinal };
-            // ángulo hacia el sofá principal del centro del salón (≈30° desde la pared), ajustado al ángulo seguro más cercano
+            // orientación hacia el sofá principal del centro del salón (≈30° desde la pared), ajustada al ángulo seguro más cercano
             const th = findSafeAngleAtPoint(g.x3, g.y3, 30, g.alpha);
             params.xFinal = g.x3; params.yFinal = g.y3; params.thetaFinal = th; params.alphaFinal = g.alpha;
             setInputs(); computeTrajectoryStressEnvelope(); update3DTrajectoryCurve();
-            tweenProgress(100, 12000);
-          };
-          const tvOff = () => {
-            if (poseMode === 'free') { const pb = document.getElementById('presetBtn0'); if (pb) pb.click(); return; }
-            isPlaying = false; syncPlayBtn();
-            tweenProgress(0, 8000, () => { if (savedParams) { Object.assign(params, savedParams); savedParams = null; setInputs(); computeTrajectoryStressEnvelope(); update3DTrajectoryCurve(); } });
+            return true;
           };
           chk.onchange = () => {
-            if (baseHandler) baseHandler.call(chk);
-            from = cur; tgt = chk.checked ? 1 : 0; t0 = performance.now();
+            const on = chk.checked;
+            tvActive = false;
+            if (on) tvActive = tvPrepare(); else tvActive = !!savedParams;
+            from = cur; tgt = on ? 1 : 0; t0 = performance.now();
             cancelAnimationFrame(raf); raf = requestAnimationFrame(step);
-            if (chk.checked) tvOn(); else tvOff();
           };
         })();
       }
