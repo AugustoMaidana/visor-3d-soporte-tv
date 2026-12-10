@@ -4059,24 +4059,24 @@ const PHOTO_DATA = {
   dagger(417, 78, 14, 0.95);
 
   // -- D (esquina): marcos y letras K A
-  B.at(468, 180, 8, 0.15, 1, () => { B.at(0, 11, 0, 0, 1, () => frame(19, 23, 1.2, 0xc8590f, 0.5, 0, MM(0xffffff, 0.5, 0, { map: fakePhoto(['#cfcfcf', '#ffffff', '#555555', '#999999'], true) }), 0xf2e8d8, 1.6)); });
-  B.at(463, 130, 7, 0.1, 1, () => { B.at(0, 6, 0, 0, 1, () => frame(14, 12, 1.1, 0x7a6244, 0.6, 0, MM(0xffffff, 0.5, 0, { map: fakePhoto(['#d9c6a8', '#8a5a3a', '#e8d9c0', '#4a6a8a']) }), 0xe6dcc8, 1.6)); });
-  B.at(476, 130, 14, -0.3, 1, () => { B.at(0, 7.5, 0, 0, 1, () => frame(13, 15, 1.4, 0x1c1c1c, 0.4, 0, MM(0xffffff, 0.5, 0, { map: fakePhoto(['#6a8a4a', '#d9d9c8', '#4a7a9a', '#b0a070']) }), 0xdad6cc, 1.8)); });
+  B.at(470, 180, 8, 0, 1, () => { B.at(0, 11, 0, 0, 1, () => frame(19, 23, 1.2, 0xc8590f, 0.5, 0, MM(0xffffff, 0.5, 0, { map: fakePhoto(['#cfcfcf', '#ffffff', '#555555', '#999999'], true) }), 0xf2e8d8, 1.6)); });
+  B.at(463.5, 130, 8, 0, 1, () => { B.at(0, 6, 0, 0, 1, () => frame(12, 11, 1.1, 0x7a6244, 0.6, 0, MM(0xffffff, 0.5, 0, { map: fakePhoto(['#d9c6a8', '#8a5a3a', '#e8d9c0', '#4a6a8a']) }), 0xe6dcc8, 1.6)); });
+  B.at(477.5, 130, 8, 0, 1, () => { B.at(0, 6.5, 0, 0, 1, () => frame(12, 13, 1.4, 0x1c1c1c, 0.4, 0, MM(0xffffff, 0.5, 0, { map: fakePhoto(['#6a8a4a', '#d9d9c8', '#4a7a9a', '#b0a070']) }), 0xdad6cc, 1.8)); });
   (function () {
     // letras K y A con relieve (blancas, con puntos luminosos)
     const lm = MM(0xf4f4f0, 0.45), pt = MM(0xfff0c0, 0.3, 0, { emissive: 0xffd890, emissiveIntensity: 0.6 });
     const K = new THREE.Shape(); K.moveTo(0, 0); K.lineTo(2.6, 0); K.lineTo(2.6, 4.6); K.lineTo(6, 0); K.lineTo(9.2, 0); K.lineTo(4.6, 6); K.lineTo(8.8, 11); K.lineTo(5.6, 11); K.lineTo(2.6, 7.2); K.lineTo(2.6, 11); K.lineTo(0, 11); K.closePath();
     const A = new THREE.Shape(); A.moveTo(0, 0); A.lineTo(2.6, 0); A.lineTo(3.4, 2.6); A.lineTo(7.2, 2.6); A.lineTo(8, 0); A.lineTo(10.6, 0); A.lineTo(6.8, 11); A.lineTo(3.8, 11); A.closePath();
-    B.add(new THREE.ExtrudeGeometry(K, { depth: 2.6, bevelEnabled: false }), lm, [455, 78, 14], [0, 0.35, 0], 1.0);
-    B.add(new THREE.ExtrudeGeometry(A, { depth: 2.6, bevelEnabled: false }), lm, [466, 78, 12], [0, -0.1, 0], 1.0);
-    [[457, 8], [460, 4], [467, 3], [472, 3], [469.5, 9.5]].forEach(([x, y], i) => B.add(SPH(0.4, 6, 5), pt, [x, 78 + y, 16.6]));
+    B.add(new THREE.ExtrudeGeometry(K, { depth: 2.6, bevelEnabled: false }), lm, [462, 78, 9], [0, 0, 0], 1.0);
+    B.add(new THREE.ExtrudeGeometry(A, { depth: 2.6, bevelEnabled: false }), lm, [473, 78, 9], [0, 0, 0], 1.0);
+    [[464, 8], [467, 4], [474, 3], [479, 3], [476.5, 9.5]].forEach(([x, y], i) => B.add(SPH(0.4, 6, 5), pt, [x, 78 + y, 11.6]));
   })();
 
   // ============================== CONSOLA BLANCA ==============================
   const CT = 78;
   // jarrón alto con eucalipto y flores moradas
   (function () {
-    const vx = 500, vz = 17;
+    const vx = 498, vz = 17;
     B.add(CYL(6.2, 5.4, 26, 18), GLASS(0xe4eef2, 0.22), [vx, CT + 13, vz]);
     B.add(CYL(5.9, 5.1, 14, 18), GLASS(0xd9b8c8, 0.4), [vx, CT + 7.2, vz]);
     for (let i = 0; i < 16; i++) {
@@ -4091,12 +4091,12 @@ const PHOTO_DATA = {
     }
   })();
   // chimenea eléctrica (caja negra con brasas)
-  B.add(BOX(16, 13, 7), MM(0x131313, 0.45), [516, CT + 6.5, 11]);
-  B.add(BOX(12.5, 8.5, 0.3), MM(0xff7a1a, 0.4, 0, { emissive: 0xff5a10, emissiveIntensity: 0.55 }), [516, CT + 6.3, 14.7]);
-  for (let i = 0; i < 5; i++) B.add(new THREE.IcosahedronGeometry(1.5, 0), MM(0x1d1612, 0.8), [511.5 + i * 2.2, CT + 2.3, 14.6], [R(0, 3), 0, 0], [1.4, 1, 0.6]);
+  B.add(BOX(16, 13, 7), MM(0x131313, 0.45), [513.5, CT + 6.5, 11]);
+  B.add(BOX(12.5, 8.5, 0.3), MM(0xff7a1a, 0.4, 0, { emissive: 0xff5a10, emissiveIntensity: 0.55 }), [513.5, CT + 6.3, 14.7]);
+  for (let i = 0; i < 5; i++) B.add(new THREE.IcosahedronGeometry(1.5, 0), MM(0x1d1612, 0.8), [509 + i * 2.2, CT + 2.3, 14.6], [R(0, 3), 0, 0], [1.4, 1, 0.6]);
   // violeta africana en maceta de barro
   (function () {
-    const vx = 531.5, vz = 19;
+    const vx = 527.5, vz = 19;
     B.add(CYL(5.8, 4.4, 6, 18), MM(0xb85c33, 0.8), [vx, CT + 3, vz]); B.add(CYL(6.8, 6.8, 1.4, 18), MM(0xb85c33, 0.8), [vx, CT + 6.3, vz]);
     B.add(CYL(6.6, 6.6, 0.7, 20), MM(0xb85c33, 0.85), [vx, CT + 0.35, vz]);
     for (let i = 0; i < 12; i++) { const a = i / 12 * 6.28; B.add(CYL(3.4, 3.4, 0.25, 10), MM(i % 3 ? 0x2e5a2c : 0x4a1f26, 0.65), [vx + Math.cos(a) * 4.2, CT + 7.8 + (i % 2) * 0.5, vz + Math.sin(a) * 4.2], [Math.sin(a) * 0.35, 0, -Math.cos(a) * 0.35], [1, 1, 1]); }
@@ -4104,7 +4104,7 @@ const PHOTO_DATA = {
   })();
   // corona de pino nevado con cilindro de cristal y piñas
   (function () {
-    const wx = 551.5, wz = 22;
+    const wx = 544.5, wz = 22;
     B.add(new THREE.TorusGeometry(8.6, 2.2, 8, 24), MM(0x1f4a2c, 0.9), [wx, CT + 2.4, wz], [Math.PI / 2, 0, 0]);
     for (let i = 0; i < 40; i++) { const a = R(0, 6.28); B.add(CYL(0, 0.5, 6, 4), MM(0x24582f, 0.9), [wx + Math.cos(a) * 8.6, CT + 3.2, wz + Math.sin(a) * 8.6], [Math.sin(a) * 1.0, 0, -Math.cos(a) * 1.0 + R(-0.3, 0.3)]); }
     for (let i = 0; i < 26; i++) { const a = R(0, 6.28); B.add(SPH(R(0.7, 1.4), 6, 5), MM(0xf4f6f7, 0.95), [wx + Math.cos(a) * R(6.6, 10.6), CT + R(3.5, 5), wz + Math.sin(a) * R(6.6, 10.6)], [0, 0, 0], [1, 0.5, 1]); }
@@ -4116,25 +4116,25 @@ const PHOTO_DATA = {
     B.add(SPH(0.4, 6, 5), MM(0xfff0c0, 0.3, 0, { emissive: 0xffd890, emissiveIntensity: 1.0 }), [wx + 3, CT + 10, wz + 3.2]);
   })();
   // marcos blancos: Anakin y caja de huella
-  B.at(570, CT, 25, -0.1, 1, () => {
+  B.at(561.5, CT, 24, -0.12, 1, () => {
     B.at(0, 9.5, 0, 0, 1, () => frame(14.5, 19, 1.8, 0xf6f4f0, 0.55, 0, MM(0xffffff, 0.35, 0, { map: photoTexOf('anakin') }), 0xdedcd8, 2.8));
     B.add(BOX(10, 0.7, 2.6), MM(0xf0eee8, 0.5), [0, 0.3, -0.2]);
   });
-  B.at(579, CT, 9, -0.3, 1, () => {
+  B.at(575.5, CT, 24, -0.12, 1, () => {
     B.at(0, 8.5, 0, 0, 1, () => { frame(13, 17, 2, 0xf4f2ee, 0.55, 0, null, 0x8d968c, 3.4); B.add(new THREE.PlaneGeometry(6.6, 14.1), MM(0xffffff, 0.4, 0, { map: photoTexOf('paw') }), [0, 0, 0.4]); });
   });
   // gypsophila seca rosada tras los marcos
   (function () {
     const stem = MM(0x7a5a3c, 0.9), pink = MM(0xd04f74, 0.7);
-    [[563, 12], [577, 8]].forEach(([bx, bz]) => {
+    [[560, 10], [572, 9]].forEach(([bx, bz]) => {
       B.add(CYL(0.25, 0.25, 22, 5), stem, [bx, CT + 11, bz], [0, 0, 0.05]);
       for (let i = 0; i < 90; i++) { const a = R(0, 6.28), rr = R(0, 9), h = R(12, 28); B.add(SPH(R(0.28, 0.45), 4, 3), pink, [bx + Math.cos(a) * rr * (0.5 + h / 40), CT + h, bz + Math.sin(a) * rr * 0.4], [0, 0, 0]); }
       for (let i = 0; i < 6; i++) { const a = R(0, 6.28); B.add(CYL(0.1, 0.1, 12, 4), stem, [bx + Math.cos(a) * 4, CT + 16, bz + Math.sin(a) * 2], [0, 0, Math.cos(a) * 0.5]); }
     });
   })();
   // tarro rosa a rayas
-  B.add(CYL(2.2, 2.2, 6.5, 16), MM(0xb05583, 0.35), [583, CT + 3.3, 26]);
-  B.add(CYL(2.25, 2.25, 1.0, 16), MM(0xfaf4ee, 0.4), [583, CT + 4.2, 26]); B.add(SPH(1.0, 8, 6), MM(0xfaf4ee, 0.5), [583, CT + 6.8, 26]);
+  B.add(CYL(2.2, 2.2, 6.5, 16), MM(0xb05583, 0.35), [513, CT + 3.3, 30]);
+  B.add(CYL(2.25, 2.25, 1.0, 16), MM(0xfaf4ee, 0.4), [513, CT + 4.2, 30]); B.add(SPH(1.0, 8, 6), MM(0xfaf4ee, 0.5), [513, CT + 6.8, 30]);
 
   B.build(envGroup);
 
@@ -4188,14 +4188,14 @@ const PHOTO_DATA = {
     W.build(grp); envGroup.add(grp);
   })();
 })();
-// ===== BOLSA «FELIZ NAVIDAD» colgada de la manilla de la puerta-ventana del salón (hoja 2; se mueve con ella) =====
+// ===== BOLSA «FELIZ NAVIDAD» colgada de la manilla de la puerta de entrada del comedor (hoja cerrada junto al marco, lado comedor) =====
 (function () {
-  const leaf = (typeof slidingDoorLeaf2 !== 'undefined' && slidingDoorLeaf2) || null;
+  const leaf = (typeof closedDiningLeaf !== 'undefined' && closedDiningLeaf) || null;
   if (!leaf) return;
   const mats = {};
   const MM = (c, r, m, o) => { const k = c + '|' + r + '|' + m + '|' + (o ? JSON.stringify(o) : ''); return mats[k] || (mats[k] = new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: r, metalness: m || 0 }, o || {}))); };
   const g = new THREE.Group();
-  g.position.set(1.7, 104, 0); g.rotation.y = Math.PI / 2; g.scale.setScalar(1.0);
+  g.position.set(46, 104, -1.7); g.rotation.y = Math.PI; g.scale.setScalar(1.0);
   const add = (geo, mat, p, r, s) => { const m = new THREE.Mesh(geo, mat); if (p) m.position.set(p[0], p[1], p[2]); if (r) m.rotation.set(r[0], r[1], r[2]); if (s) m.scale.set(s[0], s[1], s[2]); g.add(m); return m; };
 
   // --- manilla dorada y escudo ---
