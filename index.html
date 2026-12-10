@@ -3379,7 +3379,7 @@
             for (let s = 0; s < steps; s++) { pts.push(new THREE.Vector3(cx + x, cy + y, zW + 3.0 + (rnd() - 0.5) * 0.6)); const ds = 9 + rnd() * 6; dir += (rnd() - 0.5) * 0.9; y -= ds * (0.9 + rnd() * 0.5) * 0.9; x += Math.sin(dir) * ds * 1.1; x = Math.max(-LW / 2 - 4, Math.min(LW / 2 + 4, x)); if (y < -LH / 2 - 6) break; }
             if (pts.length > 3) { const c = new THREE.CatmullRomCurve3(pts); g.add(new THREE.Mesh(new THREE.TubeGeometry(c, 60, 0.28, 5, false), vineM)); vines.push(c); }
           });
-          const NL = 520, leaves = new THREE.InstancedMesh(leafGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5, side: THREE.DoubleSide }), NL);
+          const NL = 300, leaves = new THREE.InstancedMesh(leafGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5, side: THREE.DoubleSide }), NL);
           const cols = [0x1d4a24, 0x24592a, 0x2f6b30, 0x3c7a34, 0x56893a, 0x8aa84a, 0xb4b75a, 0x9aa83e]; const cl = new THREE.Color(), e = new THREE.Euler(), q = new THREE.Quaternion();
           for (let i = 0; i < NL; i++) {
             const c = vines[Math.floor(rnd() * vines.length)], t = rnd(), p = c.getPoint(t);
@@ -3494,7 +3494,7 @@ const PHOTO_DATA = {
 
   // 1) Pared que da al dormitorio (X = 520, cara hacia el salón, junto a la puerta)
   const f1 = buildFrame({ key: 'boat', pw: 20, ph: 20 * 632 / 480, mat: 4, fw: 1.8, frame: '#d9bc8e', grain: '#a98550' });
-  place(f1, prFx(435) - 0.1, 150, 494, -Math.PI / 2);
+  place(f1, prFx(435) - 0.1, 150, 428, -Math.PI / 2);
 
   // 2) Sobre el mueble blanco (pared Z = 0)
   const f2 = buildFrame({ key: 'costume', pw: 25, ph: 25 * 640 / 480, mat: 4.6, fw: 2.0, frame: '#e1cfae', grain: '#b59a70', matCol: 0xf6f1e4 });
@@ -3504,7 +3504,7 @@ const PHOTO_DATA = {
   const f3 = buildFrame({ key: 'concert', pw: 22, ph: 22 * 491 / 640, mat: 0.2, fw: 2.1, frame: '#a49c8c', grain: '#6e665a', rim: true });
   place(f3, 0.02, 138, 207.5, Math.PI / 2);
 })();
-// ===== MUEBLE BAJO LA VENTANA DEL BALCÓN: pata de elefante, potus, calendario faro, orquídea, caja y cargadores =====
+// ===== MUEBLE BAJO LA VENTANA DEL BALCÓN: pata de elefante, potus, calendario faro, orquídea y cargadores =====
 (function () {
   [typeof bonsaiPot !== 'undefined' && bonsaiPot, typeof bonsaiTrunk !== 'undefined' && bonsaiTrunk, typeof bonsaiCrown !== 'undefined' && bonsaiCrown,
    typeof stackBoxBottom !== 'undefined' && stackBoxBottom, typeof stackBoxTop !== 'undefined' && stackBoxTop].forEach((o) => {
@@ -3728,16 +3728,9 @@ const PHOTO_DATA = {
   })();
 
   // =====================================================================
-  // 5) CAJA DE CARTÓN y 6) CARGADORES / REGLETA
+  // 5) CARGADORES / REGLETA
   // =====================================================================
   (function misc() {
-    const lc = document.createElement('canvas'); lc.width = 128; lc.height = 96; const lg = lc.getContext('2d');
-    lg.fillStyle = '#16161a'; lg.fillRect(0, 0, 128, 96); lg.fillStyle = '#e8e8e8'; for (let i = 0; i < 7; i++) lg.fillRect(10, 12 + i * 11, 40 + Math.random() * 70, 4); for (let i = 0; i < 24; i++) lg.fillRect(10 + i * 4.5, 86 - 10, 2 + (i % 3), 8);
-    const lt = new THREE.CanvasTexture(lc);
-    const kraft = new THREE.MeshStandardMaterial({ map: noiseTex('#b78b57', '#6a4a26', 500), roughness: 0.85 });
-    const box = new THREE.Mesh(new THREE.BoxGeometry(26, 25, 32), kraft); box.position.set(22, TOP + 12.5, 414); root.add(box);
-    const tape = new THREE.Mesh(new THREE.BoxGeometry(26.2, 0.3, 5), new THREE.MeshStandardMaterial({ color: 0xcdb48a, roughness: 0.4 })); tape.position.set(22, TOP + 25.1, 414); root.add(tape);
-    const lab = new THREE.Mesh(new THREE.PlaneGeometry(14, 10.5), new THREE.MeshStandardMaterial({ map: lt, roughness: 0.5 })); lab.position.set(35.05, TOP + 13, 414); lab.rotation.y = Math.PI / 2; root.add(lab);
     // cargadores
     const white = new THREE.MeshStandardMaterial({ color: 0xf3f3f1, roughness: 0.38 }), black = new THREE.MeshStandardMaterial({ color: 0x141416, roughness: 0.5 });
     const strip = new THREE.Mesh(new THREE.BoxGeometry(7, 3, 22), black); strip.position.set(36, TOP + 1.5, 252); root.add(strip);
