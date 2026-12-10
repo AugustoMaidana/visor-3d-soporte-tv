@@ -1446,10 +1446,10 @@
           shelf.position.set(midCabX + midCabW / 2, sy, midCabD / 2);
         });
 
-        const midLowerDoor = registerWood(new THREE.Mesh(new THREE.BoxGeometry(midCabW - 10, 62, 2.2), woodMat), true);
-        midLowerDoor.position.set(midCabX + midCabW / 2, 38, midCabD - 1.2);
-        const midUpperDoor = registerWood(new THREE.Mesh(new THREE.BoxGeometry(midCabW - 10, 56, 2.2), woodMat), true);
-        midUpperDoor.position.set(midCabX + midCabW / 2, 165, midCabD - 1.2);
+        const midLowerDoor = registerWood(new THREE.Mesh(new THREE.BoxGeometry(midCabW - 10, 62, 4.2), woodMat), true);
+        midLowerDoor.position.set(midCabX + midCabW / 2, 38, midCabD - 1.5);
+        const midUpperDoor = registerWood(new THREE.Mesh(new THREE.BoxGeometry(midCabW - 10, 56, 4.2), woodMat), true);
+        midUpperDoor.position.set(midCabX + midCabW / 2, 165, midCabD - 1.5);
 
         const whiteDecoMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4 });
         const coneDeco = new THREE.Mesh(new THREE.ConeGeometry(5.5, 16, 16), whiteDecoMat);
@@ -1483,7 +1483,7 @@
         const fpWreath = buildWreath(fpCenterX, 174, 32.6, 13);
 
         const whiteMarbleMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.35 });
-        const fpH = 98, fpD = 34;
+        const fpH = 98, fpD = 44;
         const fpHearth = registerWood(new THREE.Mesh(new THREE.BoxGeometry(fpW - 12, 7, fpD + 6), whiteMarbleMat), false);
         fpHearth.position.set(fpCenterX, 3.5, fpD / 2 + 3);
 
@@ -1501,16 +1501,16 @@
           new THREE.BoxGeometry(fpW - 64, fpH - 25, 4),
           new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.9 })
         ), true);
-        firebox.position.set(fpCenterX, 7 + (fpH - 25) / 2, 23);
+        firebox.position.set(fpCenterX, 7 + (fpH - 25) / 2, 33);
 
         const emberGlow = new THREE.Mesh(
           new THREE.BoxGeometry(fpW - 72, 6, 6),
           new THREE.MeshBasicMaterial({ color: 0xf97316 })
         );
-        emberGlow.position.set(fpCenterX, 12, 27);
+        emberGlow.position.set(fpCenterX, 12, 37);
         emberGlow.visible = false;
         envGroup.add(emberGlow);
-        buildFireDetails(fpCenterX, fpW - 64, fpH - 25, 7, 25, 35.5);
+        buildFireDetails(fpCenterX, fpW - 64, fpH - 25, 7, 35, 45.5);
 
         const garland = new THREE.Mesh(
           new THREE.BoxGeometry(fpW - 12, 6, 7),
@@ -1546,12 +1546,12 @@
           sh.position.set(rightCabX + rightMainW / 2, sy, midCabD / 2);
         });
 
-        const lowDoorL = registerWood(new THREE.Mesh(new THREE.BoxGeometry(32, 50, 2.2), woodMat), true);
-        lowDoorL.position.set(rightCabX + 19, 31, midCabD - 1.2);
-        const lowDoorC = registerWood(new THREE.Mesh(new THREE.BoxGeometry(64, 50, 2.2), woodMat), true);
-        lowDoorC.position.set(rightCabX + 71, 31, midCabD - 1.2);
-        const topDoubleDoor = registerWood(new THREE.Mesh(new THREE.BoxGeometry(64, 56, 2.2), woodMat), true);
-        topDoubleDoor.position.set(rightCabX + 71, 208, midCabD - 1.2);
+        const lowDoorL = registerWood(new THREE.Mesh(new THREE.BoxGeometry(32, 50, 4.2), woodMat), true);
+        lowDoorL.position.set(rightCabX + 19, 31, midCabD - 1.5);
+        const lowDoorC = registerWood(new THREE.Mesh(new THREE.BoxGeometry(64, 50, 4.2), woodMat), true);
+        lowDoorC.position.set(rightCabX + 71, 31, midCabD - 1.5);
+        const topDoubleDoor = registerWood(new THREE.Mesh(new THREE.BoxGeometry(64, 56, 4.2), woodMat), true);
+        topDoubleDoor.position.set(rightCabX + 71, 208, midCabD - 1.5);
 
         // Módulo terminal en chaflán 45° (X = 382..407, Z = 0..29) como en image_8660bd.jpg y vídeo 0:08
         const chamferShape = new THREE.Shape();
@@ -2858,7 +2858,7 @@
           };
           setDrop(6.5);
           sg.traverse((o) => { if (o.isMesh) o.castShadow = true; });
-          sg.position.set(prFx(fpCenterX), 233, 41.0);
+          sg.position.set(prFx(fpCenterX), 233, 52.3);
           envGroup.add(sg);
           // desplegar / recoger con animación suave
           let cur = 6.5, tgt = 6.5, raf = 0, from = 6.5, t0 = 0;
