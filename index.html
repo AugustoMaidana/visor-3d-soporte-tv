@@ -2303,7 +2303,7 @@
         tableGlass.position.set(tableX, tableH - 0.8, tableZ);
         envGroup.add(tableGlass);
 
-        buildStrelitzia(80, hw.wallD + doorW - 12, 0);
+        { const stG = buildStrelitzia(0, 0, 0); stG.scale.setScalar(0.56); stG.position.set(-62, 0, 298); }   // estrelitzia en el balcón, bajo la ventana
 
         // ÁRBOL de Navidad iluminado delante del mueble/ventana (X = 62, Z = 382) como en image_8660bd.jpg y vídeo 0:37
         const treeX = 62, treeZ = 382;
