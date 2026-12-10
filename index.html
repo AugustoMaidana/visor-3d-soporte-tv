@@ -4188,6 +4188,65 @@ const PHOTO_DATA = {
     W.build(grp); envGroup.add(grp);
   })();
 })();
+// ===== BOLSA «FELIZ NAVIDAD» colgada de la manilla de la puerta-ventana del salón (hoja 2; se mueve con ella) =====
+(function () {
+  const leaf = (typeof slidingDoorLeaf2 !== 'undefined' && slidingDoorLeaf2) || null;
+  if (!leaf) return;
+  const mats = {};
+  const MM = (c, r, m, o) => { const k = c + '|' + r + '|' + m + '|' + (o ? JSON.stringify(o) : ''); return mats[k] || (mats[k] = new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: r, metalness: m || 0 }, o || {}))); };
+  const g = new THREE.Group();
+  g.position.set(1.7, 104, 0); g.rotation.y = Math.PI / 2; g.scale.setScalar(1.0);
+  const add = (geo, mat, p, r, s) => { const m = new THREE.Mesh(geo, mat); if (p) m.position.set(p[0], p[1], p[2]); if (r) m.rotation.set(r[0], r[1], r[2]); if (s) m.scale.set(s[0], s[1], s[2]); g.add(m); return m; };
+
+  // --- manilla dorada y escudo ---
+  const gold = MM(0xd4a82f, 0.22, 0.95);
+  add(new THREE.SphereGeometry(1, 14, 10), gold, [0, 0, 0.4], null, [2.3, 7.4, 0.55]);
+  add(new THREE.CylinderGeometry(0.8, 0.8, 5.5, 10), gold, [0, 0, 3], [Math.PI / 2, 0, 0]);
+  add(new THREE.CylinderGeometry(0.85, 0.7, 11.5, 10), gold, [-5.2, 0, 5.6], [0, 0, Math.PI / 2]);
+  add(new THREE.SphereGeometry(1.0, 10, 8), gold, [0.6, 0, 5.6]);
+
+  // --- bolsa (contorno redondeado) ---
+  const W = 15, H = 21, HW = W / 2;
+  const pts = [new THREE.Vector2(-HW, 0), new THREE.Vector2(HW, 0), new THREE.Vector2(HW, -14)];
+  for (let i = 1; i < 12; i++) { const t = i / 12 * Math.PI; pts.push(new THREE.Vector2(HW * Math.cos(t), -14 - 7 * Math.sin(t))); }
+  pts.push(new THREE.Vector2(-HW, -14));
+  const shape = new THREE.Shape(pts);
+  const OFFY = -5.5;                                     // la bolsa cuelga bajo la manilla
+  const body = add(new THREE.ExtrudeGeometry(shape, { depth: 2.4, bevelEnabled: false }), MM(0x8e1620, 0.9), [0, OFFY, 4.2]);
+  const tex = (function () {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 358; const x = c.getContext('2d');
+    x.fillStyle = '#b3202c'; x.fillRect(0, 0, 128, 358); x.fillStyle = '#1f7a3d'; x.fillRect(128, 0, 128, 358);
+    for (let i = 0; i < 260; i++) { x.fillStyle = Math.random() < 0.5 ? 'rgba(255,200,200,.35)' : 'rgba(120,10,20,.3)'; x.fillRect(Math.random() * 128, Math.random() * 358, 2, 2); }
+    x.strokeStyle = '#f2f2e8'; x.lineWidth = 3; x.fillStyle = '#c62828';
+    for (let i = 0; i < 16; i++) { const px = 140 + (i % 3) * 36 + Math.random() * 8, py = 110 + Math.floor(i / 3) * 42 + Math.random() * 8; x.beginPath(); x.arc(px, py, 9 + Math.random() * 4, 0.3, 4.6); x.stroke(); x.beginPath(); x.arc(px + 14, py + 10, 2.6, 0, 7); x.fill(); }
+    x.fillStyle = '#f7f5ee'; x.fillRect(0, 0, 256, 76);                         // puño blanco de fieltro
+    x.fillStyle = '#7a1022'; x.font = 'italic bold 36px Georgia'; x.textAlign = 'center'; x.fillText('Feliz', 112, 38); x.fillText('Navidad', 128, 70);
+    x.fillStyle = '#1d6a30'; x.beginPath(); x.ellipse(214, 34, 12, 7, 0.6, 0, 7); x.fill(); x.fillStyle = '#c62828'; x.beginPath(); x.arc(222, 48, 4, 0, 7); x.arc(214, 52, 4, 0, 7); x.fill();
+    // Papá Noel de fieltro (parche)
+    x.fillStyle = '#c62a35'; x.beginPath(); x.moveTo(40, 170); x.quadraticCurveTo(66, 118, 92, 164); x.lineTo(92, 176); x.lineTo(40, 176); x.fill();
+    x.fillStyle = '#f7f5ee'; x.beginPath(); x.ellipse(66, 180, 30, 9, 0, 0, 7); x.fill();
+    x.fillStyle = '#efd5c0'; x.beginPath(); x.ellipse(66, 198, 15, 11, 0, 0, 7); x.fill();
+    x.fillStyle = '#f7f5ee'; x.beginPath(); x.ellipse(66, 220, 24, 20, 0, 0, 7); x.fill();
+    x.fillStyle = '#e9a8a0'; x.beginPath(); x.arc(66, 207, 4, 0, 7); x.fill();
+    x.fillStyle = '#3d8b4a'; x.beginPath(); x.ellipse(66, 258, 22, 22, 0, 0, 7); x.fill();
+    const t = new THREE.CanvasTexture(c); t.anisotropy = 4; return t;
+  })();
+  const fg = new THREE.ShapeGeometry(shape);
+  { const p = fg.attributes.position, u = fg.attributes.uv; for (let i = 0; i < p.count; i++) u.setXY(i, (p.getX(i) + HW) / W, (p.getY(i) + 21) / 21); }
+  add(fg, MM(0xffffff, 0.85, 0, { map: tex, alphaTest: 0.05 }), [0, OFFY, 6.65]);
+  add(fg, MM(0x8e1620, 0.9), [0, OFFY, 4.15], [0, Math.PI, 0]);
+  // puño de fieltro (volumen)
+  add(new THREE.BoxGeometry(W + 0.6, 4.6, 3.0), MM(0xf7f5ee, 0.95), [0, OFFY - 2.3, 5.4]);
+  // asas rojas sobre la manilla
+  const hm = MM(0xa3141f, 0.5, 0.1);
+  add(new THREE.TorusGeometry(4.2, 0.8, 6, 18), hm, [-0.6, OFFY + 3.2, 5.0], null, [0.9, 1.5, 1]);
+  add(new THREE.TorusGeometry(4.0, 0.8, 6, 18), hm, [0.6, OFFY + 3.0, 5.6], null, [0.9, 1.45, 1]);
+  // ramillete de pino con lazo rojo detrás de la bolsa
+  for (let k = 0; k < 10; k++) add(new THREE.CylinderGeometry(0, 0.35, 8, 4), MM(k % 2 ? 0x1f4d2b : 0x2c6a36, 0.8), [2 + Math.random() * 2, OFFY + 1, 3.9], [0, 0, -0.6 + k * 0.12]);
+  add(new THREE.SphereGeometry(2.2, 10, 8), MM(0x7a0f18, 0.3, 0.4), [-6.2, OFFY + 1.6, 3.6], null, [1.4, 1, 0.5]);
+  add(new THREE.PlaneGeometry(5, 7), MM(0xc23a3a, 0.5, 0, { transparent: true, opacity: 0.7, side: THREE.DoubleSide }), [-6.5, OFFY + 2.5, 3.4], [0, 0, 0.5]);
+  leaf.add(g);
+})();
         // MODO CINE: baja la pantalla, coloca la TV hacia los sofás, cierra puertas/ventanas con cortinas y baja la luz
         (() => {
           const chk = document.getElementById('projScreenChk');
