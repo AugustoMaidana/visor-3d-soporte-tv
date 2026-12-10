@@ -1974,22 +1974,65 @@
         envGroup.add(wallRadiator);
 
         const buildFrenchLeaf = (wLeaf) => {
+          // Hoja blanca de 6 cristales (los 2 superiores con arco), moldura en relieve, panel inferior, bisagras y manilla dorada
           const gLeaf = new THREE.Group();
-          const lowerPanel = new THREE.Mesh(new THREE.BoxGeometry(wLeaf - 4, 62, 2.8), doorFrameMat);
-          lowerPanel.position.set(wLeaf / 2, 33, 0);
-          gLeaf.add(lowerPanel);
-          const upperGlass = new THREE.Mesh(new THREE.BoxGeometry(wLeaf - 12, 134, 0.8), patioGlassMat);
-          upperGlass.position.set(wLeaf / 2, 134, 0);
-          gLeaf.add(upperGlass);
-          [2.5, wLeaf - 2.5].forEach((sx) => {
-            const st = new THREE.Mesh(new THREE.BoxGeometry(5, 204, 3.2), doorFrameMat);
-            st.position.set(sx, 102, 0);
-            gLeaf.add(st);
+          const T = 3.2, parts = new Map();
+          const gold = new THREE.MeshStandardMaterial({ color: 0xd4a82f, metalness: 0.95, roughness: 0.22 });
+          const dark = new THREE.MeshStandardMaterial({ color: 0x6f5a2e, metalness: 0.7, roughness: 0.45 });
+          const put = (geo, mat, x, y, z) => {
+            let g = geo.index ? geo.toNonIndexed() : geo; g.translate(x || 0, y || 0, z || 0);
+            if (!parts.has(mat)) parts.set(mat, []); parts.get(mat).push(g);
+          };
+          const bx = (w, h, d, mat, x, y, z) => put(new THREE.BoxGeometry(w, h, d), mat, x, y, z);
+          const W = doorFrameMat, G = patioGlassMat;
+          const xm = wLeaf / 2;
+          // montantes, travesaños y parteluz
+          bx(5, 204, T, W, 2.5, 102, 0); bx(5, 204, T, W, wLeaf - 2.5, 102, 0);
+          bx(wLeaf, 6, T, W, xm, 3, 0); bx(wLeaf, 8, T, W, xm, 70, 0); bx(wLeaf, 4, T, W, xm, 202, 0);
+          bx(wLeaf - 10, 4, T, W, xm, 116, 0); bx(wLeaf - 10, 4, T, W, xm, 160, 0);
+          bx(4, 130, T, W, xm, 135, 0);
+          const cols = [[5, xm - 2], [xm + 2, wLeaf - 5]];
+          // cristales rectos + moldura en relieve
+          [[74, 114], [118, 158]].forEach(([y0, y1]) => cols.forEach(([x0, x1]) => {
+            bx(x1 - x0, y1 - y0, 0.7, G, (x0 + x1) / 2, (y0 + y1) / 2, 0);
+            bx(x1 - x0, 1.5, T + 1.4, W, (x0 + x1) / 2, y0 + 0.75, 0); bx(x1 - x0, 1.5, T + 1.4, W, (x0 + x1) / 2, y1 - 0.75, 0);
+            bx(1.5, y1 - y0, T + 1.4, W, x0 + 0.75, (y0 + y1) / 2, 0); bx(1.5, y1 - y0, T + 1.4, W, x1 - 0.75, (y0 + y1) / 2, 0);
+          }));
+          // fila superior con arco hacia el parteluz
+          const cell = (x0, x1, y0, yL, yR, ins) => {
+            const s = new THREE.Shape(); const a = ins;
+            s.moveTo(x0 + a, y0 + a); s.lineTo(x1 - a, y0 + a); s.lineTo(x1 - a, yR - a);
+            s.quadraticCurveTo((x0 + x1) / 2, Math.max(yL, yR) - a + 1.2, x0 + a, yL - a); s.closePath(); return s;
+          };
+          cols.forEach(([x0, x1], i) => {
+            const yL = i === 0 ? 194 : 199, yR = i === 0 ? 199 : 194;
+            const glass = new THREE.ExtrudeGeometry(cell(x0, x1, 162, yL, yR, 0), { depth: 0.7, bevelEnabled: false }); put(glass, G, 0, 0, -0.35);
+            const ring = cell(x0 - 0.0, x1, 162, yL, yR, 0); ring.holes.push(new THREE.Path(cell(x0, x1, 162, yL, yR, 1.6).getPoints(14)));
+            // el aro exterior es el contorno del hueco; el relieve ocupa los 1,6 cm interiores
+            const outer = new THREE.Shape(cell(x0, x1, 162, yL, yR, 0).getPoints(14)); outer.holes.push(new THREE.Path(cell(x0, x1, 162, yL, yR, 1.6).getPoints(14)));
+            put(new THREE.ExtrudeGeometry(outer, { depth: T + 1.4, bevelEnabled: false }), W, 0, 0, -(T + 1.4) / 2);
           });
-          [64, 110, 156, 202].forEach((ry) => {
-            const rl = new THREE.Mesh(new THREE.BoxGeometry(wLeaf, 4, 3.2), doorFrameMat);
-            rl.position.set(wLeaf / 2, ry, 0);
-            gLeaf.add(rl);
+          // panel inferior elevado con moldura
+          bx(wLeaf - 14, 50, T - 0.6, W, xm, 36, 0);
+          bx(wLeaf - 12, 2, T + 1.3, W, xm, 11.5, 0); bx(wLeaf - 12, 2, T + 1.3, W, xm, 60.5, 0);
+          bx(2, 50, T + 1.3, W, 7.5, 36, 0); bx(2, 50, T + 1.3, W, wLeaf - 7.5, 36, 0);
+          // bisagras
+          [22, 102, 182].forEach((y) => bx(1.4, 10, 0.9, dark, 0.7, y, 0));
+          // manilla dorada con escudo, en ambas caras
+          const hx = wLeaf - 7;
+          [1, -1].forEach((s) => {
+            const z0 = s * (T / 2 + 0.4);
+            put(new THREE.BoxGeometry(3.4, 16, 0.8), gold, hx, 100, z0);
+            put(new THREE.CylinderGeometry(1.5, 1.5, 1.6, 12).rotateX(Math.PI / 2), gold, hx, 100, s * (T / 2 + 1.0));
+            put(new THREE.CylinderGeometry(0.8, 0.8, 10, 8).rotateZ(Math.PI / 2), gold, hx - 5, 100, s * (T / 2 + 2.4));
+          });
+          parts.forEach((list, mat) => {
+            let n = 0; list.forEach((g) => { n += g.attributes.position.count; });
+            const P = new Float32Array(n * 3), N = new Float32Array(n * 3), U = new Float32Array(n * 2); let o = 0;
+            list.forEach((g) => { P.set(g.attributes.position.array, o * 3); N.set(g.attributes.normal.array, o * 3); if (g.attributes.uv) U.set(g.attributes.uv.array, o * 2); o += g.attributes.position.count; });
+            const geo = new THREE.BufferGeometry();
+            geo.setAttribute('position', new THREE.BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(N, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(U, 2));
+            gLeaf.add(new THREE.Mesh(geo, mat));
           });
           const mull = new THREE.Mesh(new THREE.BoxGeometry(3.4, 142, 3.4), doorFrameMat);
           mull.position.set(wLeaf / 2, 133, 0);
@@ -1999,6 +2042,7 @@
           gLeaf.add(knob);
           return gLeaf;
         };
+
 
         // C. Pared transversal del recorte en "L" (Z = 215, X = 435 .. 630) a 90°:
         //    - VITRINA INSTRUMENTOS en la esquina derecha (X = 574..626, Z = 180..210)
@@ -4076,7 +4120,7 @@ const PHOTO_DATA = {
   const CT = 78;
   // jarrón alto con eucalipto y flores moradas
   (function () {
-    const vx = 498, vz = 17;
+    const vx = 497, vz = 17;
     B.add(CYL(6.2, 5.4, 26, 18), GLASS(0xe4eef2, 0.22), [vx, CT + 13, vz]);
     B.add(CYL(5.9, 5.1, 14, 18), GLASS(0xd9b8c8, 0.4), [vx, CT + 7.2, vz]);
     for (let i = 0; i < 16; i++) {
@@ -4096,7 +4140,7 @@ const PHOTO_DATA = {
   for (let i = 0; i < 5; i++) B.add(new THREE.IcosahedronGeometry(1.5, 0), MM(0x1d1612, 0.8), [509 + i * 2.2, CT + 2.3, 14.6], [R(0, 3), 0, 0], [1.4, 1, 0.6]);
   // violeta africana en maceta de barro
   (function () {
-    const vx = 527.5, vz = 19;
+    const vx = 525, vz = 19;
     B.add(CYL(5.8, 4.4, 6, 18), MM(0xb85c33, 0.8), [vx, CT + 3, vz]); B.add(CYL(6.8, 6.8, 1.4, 18), MM(0xb85c33, 0.8), [vx, CT + 6.3, vz]);
     B.add(CYL(6.6, 6.6, 0.7, 20), MM(0xb85c33, 0.85), [vx, CT + 0.35, vz]);
     for (let i = 0; i < 12; i++) { const a = i / 12 * 6.28; B.add(CYL(3.4, 3.4, 0.25, 10), MM(i % 3 ? 0x2e5a2c : 0x4a1f26, 0.65), [vx + Math.cos(a) * 4.2, CT + 7.8 + (i % 2) * 0.5, vz + Math.sin(a) * 4.2], [Math.sin(a) * 0.35, 0, -Math.cos(a) * 0.35], [1, 1, 1]); }
@@ -4104,7 +4148,7 @@ const PHOTO_DATA = {
   })();
   // corona de pino nevado con cilindro de cristal y piñas
   (function () {
-    const wx = 544.5, wz = 22;
+    const wx = 541.5, wz = 22;
     B.add(new THREE.TorusGeometry(8.6, 2.2, 8, 24), MM(0x1f4a2c, 0.9), [wx, CT + 2.4, wz], [Math.PI / 2, 0, 0]);
     for (let i = 0; i < 40; i++) { const a = R(0, 6.28); B.add(CYL(0, 0.5, 6, 4), MM(0x24582f, 0.9), [wx + Math.cos(a) * 8.6, CT + 3.2, wz + Math.sin(a) * 8.6], [Math.sin(a) * 1.0, 0, -Math.cos(a) * 1.0 + R(-0.3, 0.3)]); }
     for (let i = 0; i < 26; i++) { const a = R(0, 6.28); B.add(SPH(R(0.7, 1.4), 6, 5), MM(0xf4f6f7, 0.95), [wx + Math.cos(a) * R(6.6, 10.6), CT + R(3.5, 5), wz + Math.sin(a) * R(6.6, 10.6)], [0, 0, 0], [1, 0.5, 1]); }
@@ -4116,12 +4160,12 @@ const PHOTO_DATA = {
     B.add(SPH(0.4, 6, 5), MM(0xfff0c0, 0.3, 0, { emissive: 0xffd890, emissiveIntensity: 1.0 }), [wx + 3, CT + 10, wz + 3.2]);
   })();
   // marcos blancos: Anakin y caja de huella
-  B.at(561.5, CT, 24, -0.12, 1, () => {
+  B.at(559.5, CT, 24, -0.1, 1, () => {
     B.at(0, 9.5, 0, 0, 1, () => frame(14.5, 19, 1.8, 0xf6f4f0, 0.55, 0, MM(0xffffff, 0.35, 0, { map: photoTexOf('anakin') }), 0xdedcd8, 2.8));
     B.add(BOX(10, 0.7, 2.6), MM(0xf0eee8, 0.5), [0, 0.3, -0.2]);
   });
-  B.at(575.5, CT, 24, -0.12, 1, () => {
-    B.at(0, 8.5, 0, 0, 1, () => { frame(13, 17, 2, 0xf4f2ee, 0.55, 0, null, 0x8d968c, 3.4); B.add(new THREE.PlaneGeometry(6.6, 14.1), MM(0xffffff, 0.4, 0, { map: photoTexOf('paw') }), [0, 0, 0.4]); });
+  B.at(575, CT, 24, -0.1, 1, () => {
+    B.at(0, 9.5, 0, 0, 1, () => { const pt = photoTexOf('paw'); frame(14.5, 19, 1.8, 0xf6f4f0, 0.55, 0, null, 0x8d968c, 3.4); B.add(new THREE.PlaneGeometry(10.9, 15.4), MM(0xffffff, 0.4, 0, { map: pt, emissive: 0xffffff, emissiveMap: pt, emissiveIntensity: 0.5 }), [0, 0, 0.45]); });
   });
   // gypsophila seca rosada tras los marcos
   (function () {
@@ -4195,15 +4239,8 @@ const PHOTO_DATA = {
   const mats = {};
   const MM = (c, r, m, o) => { const k = c + '|' + r + '|' + m + '|' + (o ? JSON.stringify(o) : ''); return mats[k] || (mats[k] = new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: r, metalness: m || 0 }, o || {}))); };
   const g = new THREE.Group();
-  g.position.set(46, 104, -1.7); g.rotation.y = Math.PI; g.scale.setScalar(1.0);
+  g.position.set(41.5, 100, 0.8); g.rotation.y = Math.PI; g.scale.setScalar(1.0);
   const add = (geo, mat, p, r, s) => { const m = new THREE.Mesh(geo, mat); if (p) m.position.set(p[0], p[1], p[2]); if (r) m.rotation.set(r[0], r[1], r[2]); if (s) m.scale.set(s[0], s[1], s[2]); g.add(m); return m; };
-
-  // --- manilla dorada y escudo ---
-  const gold = MM(0xd4a82f, 0.22, 0.95);
-  add(new THREE.SphereGeometry(1, 14, 10), gold, [0, 0, 0.4], null, [2.3, 7.4, 0.55]);
-  add(new THREE.CylinderGeometry(0.8, 0.8, 5.5, 10), gold, [0, 0, 3], [Math.PI / 2, 0, 0]);
-  add(new THREE.CylinderGeometry(0.85, 0.7, 11.5, 10), gold, [-5.2, 0, 5.6], [0, 0, Math.PI / 2]);
-  add(new THREE.SphereGeometry(1.0, 10, 8), gold, [0.6, 0, 5.6]);
 
   // --- bolsa (contorno redondeado) ---
   const W = 15, H = 21, HW = W / 2;
