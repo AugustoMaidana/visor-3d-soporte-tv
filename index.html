@@ -1746,17 +1746,14 @@
         balconyFloor.receiveShadow = true;
         envGroup.add(balconyFloor);
 
-        const maroonFacadeMat = new THREE.MeshStandardMaterial({ color: 0x4a201b, roughness: 0.85, transparent: true });
+        const maroonFacadeMat = new THREE.MeshStandardMaterial({ map: (() => { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); g.fillStyle = '#7a2d24'; g.fillRect(0, 0, 256, 256); for (let i = 0; i < 9000; i++) { const v = Math.random(); g.fillStyle = v < 0.5 ? 'rgba(40,8,4,0.10)' : 'rgba(210,110,80,0.07)'; const s = 1 + Math.random() * 3; g.fillRect(Math.random() * 256, Math.random() * 256, s, s); } const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3, 3); t.anisotropy = 8; return t; })(), color: 0x9a6a62, roughness: 0.92, transparent: true });
         const extRearWall = registerEnvWall('leftWall', new THREE.Mesh(new THREE.BoxGeometry(132, 248, 8), maroonFacadeMat));
         extRearWall.position.set(-76, 124, 1);
 
         const extFarBalconyWall = registerEnvWall('leftWall', new THREE.Mesh(new THREE.BoxGeometry(132, 248, 8), maroonFacadeMat));
         extFarBalconyWall.position.set(-76, 124, 473);
 
-        const trellisFrame = registerEnvWall(
-          'leftWall',
-          new THREE.Mesh(new THREE.BoxGeometry(82, 126, 2), new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.5, transparent: true }))
-        );
+        const trellisFrame = new THREE.Group();
         trellisFrame.position.set(-76, 146, 6.2);
         for (let ty = 92; ty <= 198; ty += 16) {
           const leafStrip = new THREE.Mesh(
@@ -1764,7 +1761,6 @@
             new THREE.MeshStandardMaterial({ color: 0x166534, roughness: 0.8 })
           );
           leafStrip.position.set(-76, ty, 7.2);
-          envGroup.add(leafStrip);
         }
 
         const sconceBracket = new THREE.Mesh(new THREE.BoxGeometry(6, 24, 6), new THREE.MeshStandardMaterial({ color: 0x0f172a }));
@@ -3309,6 +3305,122 @@
             for (let s = 0; s < 8; s++) { pts.push(new THREE.Vector3(xx, yy, zP + 0.9 + (rnd() - 0.5) * 0.8)); yy -= 22 + rnd() * 14; xx += (rnd() - 0.5) * 12; }
             g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 30, 0.35, 5, false), vineM));
           }
+          envGroup.add(g);
+        })();
+        // PARED DEL FONDO DEL BALCÓN: celosía extensible blanca con hiedra, helecho colgante, cactus y adornos marineros (coordenadas finales)
+        (() => {
+          const zW = prGz(-76, 5.2), cx = prFx(-76), g = new THREE.Group();
+          let a = 29; const rnd = () => { a = (a * 16807) % 2147483647; return a / 2147483647; };
+          const LW = 100, LH = 108, cy = 140;          // tamaño de la celosía
+          // ---- celosía de listones blancos cruzados con remaches ----
+          const ang = 0.5, sp = 12.5, SL = 78;          // ángulo de los listones, separación perpendicular y longitud
+          const slatGeo = new THREE.BoxGeometry(SL, 3.0, 1.0);
+          const whiteM = new THREE.MeshStandardMaterial({ color: 0xf1efe8, roughness: 0.62, metalness: 0.0 });
+          const nA = new THREE.Vector2(-Math.sin(ang), Math.cos(ang)), nB = new THREE.Vector2(Math.sin(ang), Math.cos(ang));
+          const dA = new THREE.Vector2(Math.cos(ang), Math.sin(ang)), dB = new THREE.Vector2(Math.cos(-ang), Math.sin(-ang));
+          const slatsA = [], slatsB = [], nodes = [];
+          for (let i = -14; i <= 14; i++) {
+            const c0 = new THREE.Vector2(nA.x * i * sp, nA.y * i * sp);
+            const p = c0.clone().add(new THREE.Vector2(0, 0));
+            for (let k = 0; k < 1; k++) { if (Math.abs(p.x) < LW / 2 + 14 && Math.abs(p.y) < LH / 2 + 14) slatsA.push({ p: c0, d: dA, i }); }
+          }
+          // los listones se generan por familia, a lo largo de su normal; se recortan a la caja con extremos irregulares
+          const inRect = (x, y, m) => Math.abs(x) <= LW / 2 + m && Math.abs(y) <= LH / 2 + m;
+          const mk = (n, d, sgn) => {
+            const out = [];
+            for (let i = -18; i <= 18; i++) {
+              // punto de la recta n·p = i*sp más cercano al origen
+              const o = new THREE.Vector2(n.x * i * sp, n.y * i * sp);
+              // recorta la recta contra el rectángulo
+              let t0 = -1e9, t1 = 1e9;
+              [[0, LW / 2], [1, LH / 2]].forEach(([ax, half]) => { const od = ax ? o.y : o.x, dd = ax ? d.y : d.x; if (Math.abs(dd) < 1e-6) { if (Math.abs(od) > half) { t0 = 1; t1 = 0; } } else { const ta = (-half - od) / dd, tb = (half - od) / dd; t0 = Math.max(t0, Math.min(ta, tb)); t1 = Math.min(t1, Math.max(ta, tb)); } });
+              if (t1 - t0 < 10) continue;
+              const j0 = (rnd() - 0.5) * 12, j1 = (rnd() - 0.5) * 12;
+              out.push({ o, d, t0: t0 + j0, t1: t1 + j1, sgn });
+            }
+            return out;
+          };
+          const fam = [mk(nA, dA, 1), mk(nB, dB, -1)];
+          const dummy = new THREE.Object3D();
+          fam.forEach((arr, fi) => {
+            const mesh = new THREE.InstancedMesh(slatGeo, whiteM, arr.length); mesh.castShadow = true; mesh.receiveShadow = true;
+            arr.forEach((s, k) => {
+              const len = s.t1 - s.t0, mid = (s.t0 + s.t1) / 2;
+              dummy.position.set(cx + s.o.x + s.d.x * mid, cy + s.o.y + s.d.y * mid, zW + 2.2 + (fi ? 0.55 : -0.05) + (rnd() - 0.5) * 0.12);
+              dummy.rotation.set(0, 0, fi ? -ang : ang); dummy.scale.set(len / SL, 1 + (rnd() - 0.5) * 0.06, 1); dummy.updateMatrix(); mesh.setMatrixAt(k, dummy.matrix);
+            });
+            g.add(mesh);
+            // sombra proyectada en la pared
+            const sh = new THREE.InstancedMesh(slatGeo, new THREE.MeshBasicMaterial({ color: 0x0c0302, transparent: true, opacity: 0.34 }), arr.length);
+            arr.forEach((s, k) => { const len = s.t1 - s.t0, mid = (s.t0 + s.t1) / 2; dummy.position.set(cx + s.o.x + s.d.x * mid + 1.8, cy + s.o.y + s.d.y * mid - 1.8, zW + 0.15); dummy.rotation.set(0, 0, fi ? -ang : ang); dummy.scale.set(len / SL, 1.25, 1); dummy.updateMatrix(); sh.setMatrixAt(k, dummy.matrix); });
+            g.add(sh);
+          });
+          // remaches en los cruces
+          const rivM = new THREE.MeshStandardMaterial({ color: 0x9aa0a8, metalness: 0.9, roughness: 0.3 });
+          const rv = [];
+          fam[0].forEach((sa) => fam[1].forEach((sb) => {
+            // intersección de dos rectas: oA + dA*ta = oB + dB*tb
+            const det = sa.d.x * (-sb.d.y) - sa.d.y * (-sb.d.x); if (Math.abs(det) < 1e-6) return;
+            const bx = sb.o.x - sa.o.x, by = sb.o.y - sa.o.y; const ta = (bx * (-sb.d.y) - by * (-sb.d.x)) / det, tb = (sa.d.x * by - sa.d.y * bx) / det;
+            if (ta < sa.t0 + 2 || ta > sa.t1 - 2 || tb < sb.t0 + 2 || tb > sb.t1 - 2) return;
+            rv.push([sa.o.x + sa.d.x * ta, sa.o.y + sa.d.y * ta]);
+          }));
+          const rivets = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.7, 0.7, 1.8, 8), rivM, rv.length);
+          rv.forEach((p, k) => { dummy.position.set(cx + p[0], cy + p[1], zW + 2.6); dummy.rotation.set(Math.PI / 2, 0, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); rivets.setMatrixAt(k, dummy.matrix); });
+          g.add(rivets);
+          // ---- hiedra: enredaderas con hojas sobre la celosía ----
+          const sh = new THREE.Shape();
+          sh.moveTo(0, -1); sh.bezierCurveTo(-0.9, -0.6, -1.1, 0.2, -0.45, 0.35); sh.bezierCurveTo(-0.9, 0.7, -0.5, 1.0, -0.15, 0.82); sh.bezierCurveTo(-0.1, 1.2, 0.1, 1.2, 0.15, 0.82); sh.bezierCurveTo(0.5, 1.0, 0.9, 0.7, 0.45, 0.35); sh.bezierCurveTo(1.1, 0.2, 0.9, -0.6, 0, -1);
+          const leafGeo = new THREE.ShapeGeometry(sh, 8);
+          const vines = []; const vineM = new THREE.MeshStandardMaterial({ color: 0x3d2d1a, roughness: 0.9 });
+          const starts = [[-46, 52], [-30, 56], [-6, 50], [26, 55], [44, 50], [-44, 10], [14, 48], [-20, 20]];
+          starts.forEach(([sx, sy], vi) => {
+            const pts = []; let x = sx, y = sy, dir = (vi % 2 ? 1 : -1) * 0.45, steps = 10 + Math.floor(rnd() * 6);
+            for (let s = 0; s < steps; s++) { pts.push(new THREE.Vector3(cx + x, cy + y, zW + 3.0 + (rnd() - 0.5) * 0.6)); const ds = 9 + rnd() * 6; dir += (rnd() - 0.5) * 0.9; y -= ds * (0.9 + rnd() * 0.5) * 0.9; x += Math.sin(dir) * ds * 1.1; x = Math.max(-LW / 2 - 4, Math.min(LW / 2 + 4, x)); if (y < -LH / 2 - 6) break; }
+            if (pts.length > 3) { const c = new THREE.CatmullRomCurve3(pts); g.add(new THREE.Mesh(new THREE.TubeGeometry(c, 60, 0.28, 5, false), vineM)); vines.push(c); }
+          });
+          const NL = 520, leaves = new THREE.InstancedMesh(leafGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5, side: THREE.DoubleSide }), NL);
+          const cols = [0x1d4a24, 0x24592a, 0x2f6b30, 0x3c7a34, 0x56893a, 0x8aa84a, 0xb4b75a, 0x9aa83e]; const cl = new THREE.Color(), e = new THREE.Euler(), q = new THREE.Quaternion();
+          for (let i = 0; i < NL; i++) {
+            const c = vines[Math.floor(rnd() * vines.length)], t = rnd(), p = c.getPoint(t);
+            const low = Math.max(0, Math.min(1, (cy - p.y + 6) / (LH * 0.6)));     // hojas más claras (soleadas) abajo a la izquierda, oscuras arriba
+            const ci = Math.min(cols.length - 1, Math.floor(Math.min(0.999, rnd() * 0.6 + low * 0.45 + (p.x < cx ? 0.12 : -0.05)) * cols.length));
+            const sc = 2.6 + rnd() * 2.8; e.set((rnd() - 0.5) * 0.9, (rnd() - 0.5) * 0.9, rnd() * 6.28); q.setFromEuler(e);
+            dummy.position.set(p.x + (rnd() - 0.5) * 5, p.y + (rnd() - 0.5) * 5, p.z + 0.4 + rnd() * 1.4); dummy.quaternion.copy(q); dummy.scale.set(sc, sc, sc); dummy.updateMatrix();
+            leaves.setMatrixAt(i, dummy.matrix); leaves.setColorAt(i, cl.setHex(cols[ci]));
+          }
+          leaves.castShadow = true; g.add(leaves);
+          // ---- helecho colgante a la izquierda ----
+          const potM = new THREE.MeshStandardMaterial({ color: 0x6a6a64, roughness: 0.7 }), terra = new THREE.MeshStandardMaterial({ color: 0xb4623a, roughness: 0.85 });
+          const fx = cx - 62, fy = 148, fz = zW + 9;
+          const pot = new THREE.Mesh(new THREE.CylinderGeometry(9, 6.5, 12, 18), potM); pot.position.set(fx, fy, fz); g.add(pot);
+          const chainM = new THREE.MeshStandardMaterial({ color: 0x20242a, metalness: 0.8, roughness: 0.4 });
+          [[-7, 0], [7, 0], [0, -7], [0, 7]].forEach(([dx, dz]) => { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 36, 5), chainM); c.position.set(fx + dx * 0.55, fy + 24, fz + dz * 0.55); c.rotation.set(dz * 0.012, 0, -dx * 0.012); g.add(c); });
+          const frondGeo = new THREE.PlaneGeometry(2.4, 24, 1, 6); frondGeo.translate(0, 12, 0);
+          const fp = frondGeo.attributes.position; for (let i = 0; i < fp.count; i++) { const y = fp.getY(i); fp.setZ(i, -Math.pow(y / 24, 2.2) * 9); fp.setX(i, fp.getX(i) * (1 - y / 30)); }
+          frondGeo.computeVertexNormals();
+          const fronds = new THREE.InstancedMesh(frondGeo, new THREE.MeshStandardMaterial({ color: 0x6aa43a, roughness: 0.6, side: THREE.DoubleSide }), 70);
+          for (let i = 0; i < 70; i++) { const az = rnd() * Math.PI * 2, tilt = 0.5 + rnd() * 0.9; dummy.position.set(fx + Math.cos(az) * 3, fy + 5, fz + Math.sin(az) * 3); dummy.rotation.set(0, -az, 0); dummy.rotateZ(-tilt); dummy.scale.set(1, 0.8 + rnd() * 0.6, 1); dummy.updateMatrix(); fronds.setMatrixAt(i, dummy.matrix); fronds.setColorAt(i, cl.setHex([0x6aa43a, 0x7db548, 0x5d9632, 0x93c254][i % 4])); }
+          fronds.castShadow = true; g.add(fronds);
+          // ---- maceta de barro con cactus a la derecha ----
+          const kx = cx + 58, kz = zW + 12;
+          const cp = new THREE.Mesh(new THREE.CylinderGeometry(9.5, 7, 15, 20), terra); cp.position.set(kx, 7.5, kz); g.add(cp);
+          const rim = new THREE.Mesh(new THREE.TorusGeometry(9.7, 1.4, 8, 22), terra); rim.rotation.x = Math.PI / 2; rim.position.set(kx, 15, kz); g.add(rim);
+          const soil = new THREE.Mesh(new THREE.CylinderGeometry(8.6, 8.6, 1, 16), new THREE.MeshStandardMaterial({ color: 0x3a2a1c, roughness: 1 })); soil.position.set(kx, 15.2, kz); g.add(soil);
+          const cacM = new THREE.MeshStandardMaterial({ color: 0x5a7a45, roughness: 0.8 });
+          [[0, 0, 36, 2.6], [-4, 2, 28, 2.2], [4.5, -2, 24, 2.2], [-1, -4, 18, 2.0]].forEach(([dx, dz, h, r]) => { const c = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.8, r, h, 10), cacM); c.position.set(kx + dx, 15 + h / 2, kz + dz); c.rotation.z = dx * 0.02; g.add(c); const top = new THREE.Mesh(new THREE.SphereGeometry(r * 0.8, 10, 8), cacM); top.position.set(kx + dx + dx * 0.02 * h * 0.5, 15 + h, kz + dz); g.add(top); });
+          // ---- adornos marineros colgados a la derecha: ancla y campanilla de conchas ----
+          const ax = cx + 70, az0 = zW + 3;
+          const goldM = new THREE.MeshStandardMaterial({ color: 0xd9d0bd, roughness: 0.5, metalness: 0.2 });
+          const anchor = new THREE.Group();
+          anchor.add(new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 20, 8), goldM));
+          const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 12, 8), goldM); bar.rotation.z = Math.PI / 2; bar.position.y = 6; anchor.add(bar);
+          const ring = new THREE.Mesh(new THREE.TorusGeometry(2.2, 0.55, 8, 14), goldM); ring.position.y = 11.5; anchor.add(ring);
+          const fl = new THREE.Mesh(new THREE.TorusGeometry(7, 0.8, 8, 20, Math.PI), goldM); fl.rotation.z = Math.PI; fl.position.y = -4; anchor.add(fl);
+          anchor.position.set(ax, 118, az0 + 2.2); g.add(anchor);
+          const strM = new THREE.MeshStandardMaterial({ color: 0x8a7a5a, roughness: 0.9 });
+          const str = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 60, 5), strM); str.position.set(ax, 82, az0 + 2.2); g.add(str);
+          for (let i = 0; i < 7; i++) { const sh2 = new THREE.Mesh(new THREE.ConeGeometry(1.6 + rnd(), 4.5 + rnd() * 2, 7), new THREE.MeshStandardMaterial({ color: [0xd8c9a6, 0xc4a678, 0xe6dcc2][i % 3], roughness: 0.6 })); sh2.position.set(ax + (rnd() - 0.5) * 2, 106 - i * 8.5, az0 + 2.2); sh2.rotation.z = Math.PI + (rnd() - 0.5) * 0.4; g.add(sh2); }
           envGroup.add(g);
         })();
         // MODO CINE: baja la pantalla, coloca la TV hacia los sofás, cierra puertas/ventanas con cortinas y baja la luz
