@@ -1375,18 +1375,6 @@
         const ceilingDiningWing = registerEnvWall('ceiling', new THREE.Mesh(new THREE.BoxGeometry(diningEndX - bedroomCutX + 10, 3, bedroomCutZ + 10), ceilingMat));
         ceilingDiningWing.position.set((bedroomCutX + diningEndX) / 2, 249.5, bedroomCutZ / 2);
 
-        const ledRimMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.6, roughness: 0.3, transparent: true });
-        const ledBulbMat = new THREE.MeshBasicMaterial({ color: 0xfffbeb, transparent: true });
-        [
-          [105, 88], [225, 88], [345, 88], [465, 88], [565, 88],
-          [105, 235], [225, 235], [345, 235],
-        ].forEach(([lx, lz]) => {
-          const rim = registerEnvWall('ceiling', new THREE.Mesh(new THREE.CylinderGeometry(5.8, 6.4, 0.8, 20), ledRimMat));
-          rim.position.set(lx, 247.7, lz);
-          const bulb = registerEnvWall('ceiling', new THREE.Mesh(new THREE.CylinderGeometry(4.2, 4.2, 0.9, 20), ledBulbMat));
-          bulb.position.set(lx, 247.5, lz);
-        });
-
         // 1. Hueco del televisor y mueble bajo con hueco abierto y libro amarillo
         const backPanel = registerWood(new THREE.Mesh(new THREE.BoxGeometry(hw.nicheW + 24, 246, 6), woodMat), false);
         backPanel.position.set(hw.nicheW / 2, 123, -3);
@@ -1984,7 +1972,7 @@
         envGroup.add(diningPortraitInner);
 
         // ÁRBOL / planta alta junto al mueble blanco (X = 498, Z = 20)
-        buildFoliage({ x: 527, z: 15, y0: 0, potH: 20, potR: 9, potHex: 0x2a2420, height: 150, canopyH: 118, radius: 26, kind: 'burgundy', count: 760, leafLen: 17, leafW: 9, trunkHex: 0x3a2a1c, trunkR: 1.6, seed: 3 });
+        buildFoliage({ x: 552, z: 15, y0: 0, potH: 20, potR: 9, potHex: 0x2a2420, height: 150, canopyH: 118, radius: 26, kind: 'burgundy', count: 760, leafLen: 17, leafW: 9, trunkHex: 0x3a2a1c, trunkR: 1.6, seed: 3 });
 
         // Radiador blanco sobre Z = 0 (X = 518..576) antes de PUERTA ENTRADA
         const wallRadiator = new THREE.Mesh(new THREE.BoxGeometry(58, 56, 8), whiteConsoleMat);
@@ -2381,6 +2369,35 @@
         // El comedor se reconstruye ya en coordenadas finales.
         // =====================================================================
         prWarpEnv(envGroup);
+        // Cenefa del muro X=520: ajustar su tramo en Z exactamente al de la pared (evita que sobresalga en el encuentro)
+        (() => {
+          const wb = new THREE.Box3(), fb2 = new THREE.Box3(), un = new THREE.Box3();
+          envWalls.bedroomWallX.forEach((o) => { if (o.material.map !== friezeTex) un.expandByObject(o); });
+          envWalls.bedroomWallX.forEach((o) => {
+            if (o.material.map !== friezeTex) return;
+            fb2.setFromObject(o);
+            const len0 = fb2.max.z - fb2.min.z, len1 = un.max.z - un.min.z;
+            o.scale.z *= len1 / len0;
+            o.position.z += (un.min.z + un.max.z) / 2 - (fb2.min.z + fb2.max.z) / 2;
+          });
+        })();
+        // Cenefa: patrón uniforme (hoja cada ~48 cm) tras el estiramiento por zonas, y espesor fino constante
+        (() => {
+          const fbox = new THREE.Box3();
+          envGroup.children.forEach((o) => {
+            if (!o.isMesh || !o.material || o.material.map !== friezeTex) return;
+            fbox.setFromObject(o);
+            const sx = fbox.max.x - fbox.min.x, sz = fbox.max.z - fbox.min.z;
+            const L = Math.max(sx, sz);
+            const mat = o.material.clone();
+            const tx = friezeTex.clone(); tx.wrapS = THREE.RepeatWrapping; tx.needsUpdate = true;
+            tx.repeat.set(Math.max(1, Math.round(L / 48)), 1);
+            mat.map = tx;
+            o.material = mat;
+            const cx = (fbox.min.x + fbox.max.x) / 2, cz = (fbox.min.z + fbox.max.z) / 2;
+            if (sx < sz) { o.scale.x = 0.6 / Math.max(0.01, sx) * o.scale.x; } else { o.scale.z = 0.6 / Math.max(0.01, sz) * o.scale.z; }
+          });
+        })();
         const DX1 = 770;                 // pared de la puerta de entrada (X)
         const wingZ = 300;               // ancho del comedor (Z)
         const dDoorZStart = 26, dDoorW = 106, dDoorH = 210;
@@ -2468,6 +2485,16 @@
           const n = 11;
           for (let i = 1; i < n; i++) { const g = new THREE.Mesh(new THREE.BoxGeometry(0.6, 50, 0.5), gMat); g.position.set(rx0 + (rx1 - rx0) * i / n, 33, rzf + 0.15); envGroup.add(g); }
           [8.5, 61.5].forEach((y) => { const r = new THREE.Mesh(new THREE.BoxGeometry(rx1 - rx0 + 0.4, 1.6, 1.2), new THREE.MeshStandardMaterial({ color: 0xf3f4f5, roughness: 0.35 })); r.position.set((rx0 + rx1) / 2, y, rzf + 0.2); envGroup.add(r); });
+        })();
+
+        // Focos de techo empotrados: dos hileras de cuatro en el salón + 2 en el comedor (coordenadas finales)
+        (() => {
+          const rimM = new THREE.MeshStandardMaterial({ color: 0xd9dde3, metalness: 0.7, roughness: 0.3, transparent: true });
+          const bulbM = new THREE.MeshBasicMaterial({ color: 0xfffbeb, transparent: true });
+          [[70, 150], [195, 150], [320, 150], [445, 150], [70, 410], [195, 410], [320, 410], [445, 410], [610, 100], [700, 200]].forEach(([lx, lz]) => {
+            const rim = registerEnvWall('ceiling', new THREE.Mesh(new THREE.CylinderGeometry(5.8, 6.4, 0.8, 24), rimM)); rim.position.set(lx, 247.7, lz);
+            const bulb = registerEnvWall('ceiling', new THREE.Mesh(new THREE.CylinderGeometry(4.2, 4.2, 0.9, 24), bulbM)); bulb.position.set(lx, 247.5, lz);
+          });
         })();
         // VITRINA INSTRUMENTOS (según fotos): negra, 2 puertas de cristal con cerradura, patas cónicas,
         // 2 baldas de cristal, focos LED, guitarra clásica, violín en soporte trípode, 2º violín y fundas encima.
@@ -2634,7 +2661,7 @@
         const bridgeMapleMat = new THREE.MeshStandardMaterial({ color: 0xe6cf9c, roughness: 0.5 });
         const makeViolin = () => {
           const v = new THREE.Group();
-          const vHalf = [[0, 0], [5, 0.3], [9, 4], [10.4, 9.5], [8.6, 14.5], [5.4, 17.8], [5.4, 20.2], [7.8, 23], [8.8, 28], [7.2, 33], [3.8, 35.6]];
+          const vHalf = [[0, 0], [5, 0.3], [9, 4], [10.4, 9.5], [8.6, 14.5], [5.4, 17.8], [5.4, 20.2], [8.0, 23], [9.4, 28], [8.4, 33], [4.6, 35.9]];
           v.add(new THREE.Mesh(bodyGeo(vHalf, 3.0, 1.2), [varnish, varnishSide]));
           // filete (purfling) negro
           const pS = new THREE.Shape(outlineShape(halfScaled(vHalf, 0.95)).getPoints(70));
@@ -2722,7 +2749,7 @@
         });
         const makeEViolin = () => {
           const e = new THREE.Group();
-          const vHalf = [[0, 0], [5, 0.3], [9, 4], [10.4, 9.5], [8.6, 14.5], [5.4, 17.8], [5.4, 20.2], [7.8, 23], [8.8, 28], [7.2, 33], [3.8, 35.6]];
+          const vHalf = [[0, 0], [5, 0.3], [9, 4], [10.4, 9.5], [8.6, 14.5], [5.4, 17.8], [5.4, 20.2], [8.0, 23], [9.4, 28], [8.4, 33], [4.6, 35.9]];
           const outer = outlineShape(vHalf);
           outer.holes.push(new THREE.Path(outlineShape(halfScaled(vHalf, 0.8)).getPoints(60)));
           const ring = new THREE.Mesh(new THREE.ExtrudeGeometry(outer, { depth: 2.2, bevelEnabled: true, bevelThickness: 0.35, bevelSize: 0.35, bevelSegments: 3, curveSegments: 28 }), blackGloss);
@@ -2791,14 +2818,32 @@
         radG.position.set(DX1 - 11, 0, 196);
         envGroup.add(radG);
 
-        // Pantalla de proyección enrollable sobre el mueble de caoba
-        const screenCase = new THREE.Mesh(new THREE.BoxGeometry(168, 8, 9), new THREE.MeshStandardMaterial({ color: 0xf4f4f0, roughness: 0.45 }));
-        screenCase.position.set(300, 232, 12);
-        envGroup.add(screenCase);
-        const screenBar = new THREE.Mesh(new THREE.BoxGeometry(160, 3, 3), new THREE.MeshStandardMaterial({ color: 0x141414, roughness: 0.5 }));
-        screenBar.position.set(300, 226, 14);
-        envGroup.add(screenBar);
-        [220, 380].forEach((sx) => { const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 12, 6), metalMat); rod.position.set(sx, 242, 12); envGroup.add(rod); });
+        // Pantalla de proyección enrollable (Phoenix): cuelga del techo con cadenas, DELANTE del mueble de caoba
+        (() => {
+          const sg = new THREE.Group();
+          const white = new THREE.MeshStandardMaterial({ color: 0xf2f2ee, roughness: 0.42, metalness: 0.05 });
+          const tube = new THREE.Mesh(new THREE.CylinderGeometry(5.6, 5.6, 168, 6), white);
+          tube.rotation.z = Math.PI / 2; tube.rotation.x = Math.PI / 6; sg.add(tube);
+          [-1, 1].forEach((s) => { const cap = new THREE.Mesh(new THREE.BoxGeometry(2.2, 10.6, 10.6), white); cap.position.x = s * 84.6; sg.add(cap); });
+          const lc = document.createElement('canvas'); lc.width = 256; lc.height = 48;
+          const lg = lc.getContext('2d'); lg.fillStyle = '#f2f2ee'; lg.fillRect(0, 0, 256, 48); lg.fillStyle = '#6b7280'; lg.font = 'bold 26px sans-serif'; lg.textBaseline = 'middle'; lg.fillText('✕ Phoenix', 8, 26);
+          const logo = new THREE.Mesh(new THREE.PlaneGeometry(26, 4.8), new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(lc), roughness: 0.5 }));
+          logo.position.set(-62, -1.2, -5.5); logo.rotation.y = Math.PI; sg.add(logo);
+          // lienzo negro visible bajo la carcasa, varilla inferior y anilla
+          const cloth = new THREE.Mesh(new THREE.BoxGeometry(160, 6.5, 0.4), new THREE.MeshStandardMaterial({ color: 0x0b0b0c, roughness: 0.9 }));
+          cloth.position.set(-0.5, -8.2, -1.6); sg.add(cloth);
+          const rod = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.15, 162, 10), white);
+          rod.rotation.z = Math.PI / 2; rod.position.set(0, -12.8, -2.0); sg.add(rod);
+          const ring = new THREE.Mesh(new THREE.TorusGeometry(2.0, 0.28, 6, 16), white); ring.position.set(0, -15.5, -3.0); sg.add(ring);
+          // cadenas y ganchos al techo
+          [-76, 80].forEach((cx) => {
+            const ch = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 12, 6), metalMat); ch.position.set(cx, 11.5, 0); sg.add(ch);
+            const hk = new THREE.Mesh(new THREE.TorusGeometry(1.1, 0.22, 6, 12), metalMat); hk.position.set(cx, 17.8, 0); sg.add(hk);
+          });
+          sg.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+          sg.position.set(300, 233, 62);
+          envGroup.add(sg);
+        })();
 
         // MESA COMEDOR: eje largo a lo largo del comedor (Z), apuntando a la vitrina; 6 sillas (1 por cabecera, 2 por lateral)
         const dtX = 0, dtZ = 0;
@@ -3833,6 +3878,20 @@
       // =========================================================================
       // EVALUACIÓN DE TRAYECTORIA Y ENVOLVENTE PICO DE ESFUERZOS
       // =========================================================================
+      const softstep = (u) => 0.35 * u + 0.65 * smoothstep(u);
+      const easeRun = (u) => u * u * u * (u * (6 * u - 15) + 10);
+      const invEaseRun = (y) => { let lo = 0, hi = 1; for (let k = 0; k < 26; k++) { const mid = (lo + hi) / 2; if (easeRun(mid) < y) lo = mid; else hi = mid; } return (lo + hi) / 2; };
+      function getPoseSmoothed(t) {
+        const w = Math.min(0.03, t, 1 - t);
+        if (w < 1e-4) return getPoseAtT(t);
+        const N = 6, acc = { x3: 0, y3: 0, theta: 0, alpha: 0, tilt: 0 };
+        for (let k = -N; k <= N; k++) {
+          const p = getPoseAtT(t + (k / N) * w);
+          acc.x3 += p.x3; acc.y3 += p.y3; acc.theta += p.theta; acc.alpha += p.alpha; acc.tilt += p.tilt;
+        }
+        const n = 2 * N + 1;
+        return { x3: acc.x3 / n, y3: acc.y3 / n, theta: acc.theta / n, alpha: acc.alpha / n, tilt: acc.tilt / n };
+      }
       function getPoseAtT(tRaw) {
         const t = clamp(tRaw, 0, 1);
         if (poseMode !== 'free') {
@@ -3851,13 +3910,13 @@
 
           let x3, y3, theta, alpha;
           if (t <= 0.35) {
-            const u = smoothstep(t / 0.35);
+            const u = softstep(t / 0.35);
             x3 = x0;
             y3 = yStart + u * (yMid - yStart);
             theta = 0.0;
             alpha = alStart + u * (alMid1 - alStart);
           } else if (t <= 0.72) {
-            const u = smoothstep((t - 0.35) / 0.37);
+            const u = softstep((t - 0.35) / 0.37);
             const midRatio = Math.abs(thEnd) > 90 ? 0.55 : 1.0;
             const x72 = x0 + (xEnd - x0) * midRatio;
             const y72 = yMid + (yEnd - yMid) * 0.55;
@@ -3867,7 +3926,7 @@
             theta = u * th72;
             alpha = alMid1 + u * (alMid2 - alMid1);
           } else {
-            const u = smoothstep((t - 0.72) / 0.28);
+            const u = softstep((t - 0.72) / 0.28);
             const midRatio = Math.abs(thEnd) > 90 ? 0.55 : 1.0;
             const x72 = x0 + (xEnd - x0) * midRatio;
             const y72 = yMid + (yEnd - yMid) * 0.55;
@@ -3883,7 +3942,7 @@
           if (waypoints.length === 1) return { ...waypoints[0] };
           const scaled = t * (waypoints.length - 1);
           const idx = Math.min(waypoints.length - 2, Math.floor(scaled));
-          const localU = smoothstep(scaled - idx);
+          const localU = softstep(scaled - idx);
           const wA = waypoints[idx], wB = waypoints[idx + 1];
           return {
             x3: wA.x3 + localU * (wB.x3 - wA.x3),
@@ -6070,14 +6129,14 @@
       // ---------- Luces: focos LED empotrados, lámparas, árbol, chimenea ----------
       const downlights = [];
       [
-        [105, 88], [225, 88], [345, 88], [465, 88], [565, 88],
-        [105, 235], [225, 235], [345, 235],
-      ].forEach(([lx0, lz0], i) => {
-        const { x: lx, z: lz } = prPt(lx0, lz0);
+        [70, 150], [195, 150], [320, 150], [445, 150],
+        [70, 410], [195, 410], [320, 410], [445, 410],
+        [610, 100], [700, 200],
+      ].forEach(([lx, lz], i) => {
         const s = new THREE.SpotLight(0xffd7a0, 0, 380, 1.15, 0.85, 1.2);
         s.position.set(lx, 245, lz);
         s.target.position.set(lx, 0, lz);
-        if (i === 1 || i === 3 || i === 4 || i === 6) {
+        if (i === 1 || i === 2 || i === 5 || i === 6) {
           s.castShadow = true;
           s.shadow.mapSize.set(1024, 1024);
           s.shadow.bias = -0.0006;
@@ -6369,7 +6428,7 @@
         if (isPlaying) {
           if (holdTimer > 0) holdTimer -= dt;
           else {
-            progress += direction * 16.0 * speedMultiplier * dt;
+            { const ph = invEaseRun(progress / 100) * 100 + direction * 15.0 * speedMultiplier * dt; progress = easeRun(Math.min(100, Math.max(0, ph)) / 100) * 100; if (ph >= 100) progress = 100.0001; else if (ph <= 0) progress = -0.0001; }
             if (progress >= 100) {
               progress = 100;
               direction = -1;
@@ -6398,7 +6457,7 @@
           smoothPose.tilt = params.tilt;
           targetPose = smoothPose;
         } else {
-          targetPose = getPoseAtT(progress / 100);
+          targetPose = getPoseSmoothed(Math.min(1, Math.max(0, progress / 100)));
         }
 
         const allowPivot = poseMode !== 'free' || (poseMode === 'free' && miniDragTarget !== 'p2');
