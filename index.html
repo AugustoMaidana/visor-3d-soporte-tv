@@ -4401,6 +4401,10 @@ const PHOTO_DATA = {
           const curtMat = new THREE.MeshStandardMaterial({ map: pTex, roughness: 0.9, side: THREE.DoubleSide });
           const mkCurt = () => { const m = new THREE.Mesh(new THREE.BoxGeometry(3.2, 212, 1), curtMat); m.castShadow = true; m.visible = false; envGroup.add(m); return m; };
           const cNear = mkCurt(), cFar = mkCurt();
+          const flatMat = new THREE.MeshStandardMaterial({ color: 0xd9d1c2, roughness: 0.92, transparent: true });
+          curtMat.transparent = true;
+          const mkFlat = () => { const m = new THREE.Mesh(new THREE.BoxGeometry(3.0, 212, 1), flatMat); m.visible = false; envGroup.add(m); return m; };
+          const fNear = mkFlat(), fFar = mkFlat();
           // --- estor de la ventana ---
           let wz0 = 0, wz1 = 0, wx = -1.4;
           if (poms.length) { const bb = new THREE.Box3(); poms.forEach((p) => bb.expandByObject(p)); wz0 = bb.min.z + 6.5; wz1 = bb.max.z - 6.5; wx = -3.0; }   // estor: solo el ancho del hueco de la ventana y pegado a la pared
@@ -4427,6 +4431,11 @@ const PHOTO_DATA = {
             cNear.scale.z = L; cNear.position.set(-1.6, 106, dz0 + L / 2);
             cFar.scale.z = LF; cFar.position.set(-1.6, 106, dz1 - LF / 2);
             cNear.material.map.repeat.set(Math.max(1, L / 12), 1);
+            const smq = Math.min(1, Math.max(0, (e - 0.55) / 0.4)), sf = smq * smq * (3 - 2 * smq);   // al cerrar, los pliegues se estiran hasta quedar lisa
+            curtMat.opacity = 1 - sf; flatMat.opacity = sf;
+            fNear.visible = fFar.visible = showNew && sf > 0.001; cNear.visible = cFar.visible = showNew && sf < 0.999;
+            fNear.scale.z = L; fNear.position.set(-1.6, 106, dz0 + L / 2);
+            fFar.scale.z = LF; fFar.position.set(-1.6, 106, dz1 - LF / 2);
             // estor
             const bh = 12 + (BFULL - 12) * e;
             blind.visible = showNew; blind.scale.y = bh; blind.position.y = BTOP - bh / 2;
@@ -5690,11 +5699,11 @@ const PHOTO_DATA = {
         const leafW = 76;
         const leafTravel = 72;
         const blendDoor = 1 - Math.exp(-10 * dt);
-        door1OpenAmt += ((window.__PR && window.__PR.cineOn ? 0 : state.targetDoor1) - door1OpenAmt) * blendDoor;
-        door2OpenAmt += ((window.__PR && window.__PR.cineOn ? 0 : state.targetDoor2) - door2OpenAmt) * blendDoor;
+        door1OpenAmt += (state.targetDoor1 - door1OpenAmt) * blendDoor;
+        door2OpenAmt += (state.targetDoor2 - door2OpenAmt) * blendDoor;
 
         if (slidingDoorLeaf1) {
-          slidingDoorLeaf1.position.z = hw.wallD + leafW / 2 + door1OpenAmt * leafTravel * (1 - ((window.__PR && window.__PR.cine) || 0));
+          slidingDoorLeaf1.position.z = hw.wallD + leafW / 2 + Math.max(door1OpenAmt, 1) * leafTravel * (1 - ((window.__PR && window.__PR.cine) || 0));
         }
         if (slidingDoorLeaf2) {
           slidingDoorLeaf2.position.z = hw.wallD + 148 - leafW / 2 - door2OpenAmt * leafTravel * (1 - ((window.__PR && window.__PR.cine) || 0));
