@@ -4284,6 +4284,99 @@ const PHOTO_DATA = {
   add(new THREE.PlaneGeometry(5, 7), MM(0xc23a3a, 0.5, 0, { transparent: true, opacity: 0.7, side: THREE.DoubleSide }), [-6.5, OFFY + 2.5, 3.4], [0, 0, 0.5]);
   leaf.add(g);
 })();
+// ===== CORRECCIONES: patas de las sillas del balcón y sábila (aloe) real en la jardinera de la ventana =====
+(function () {
+  envGroup.updateMatrixWorld(true);
+  const P = (o) => (o.geometry && o.geometry.parameters) || {};
+  const near = (a, b, e) => Math.abs(a - b) < (e || 0.01);
+
+  // ---------- sillas de madera del balcón: faltaban las patas ----------
+  const seats = [];
+  envGroup.traverse((o) => {
+    if (o.isMesh && o.geometry && o.geometry.type === 'BoxGeometry' && near(P(o).width, 34) && near(P(o).height, 3.5) && near(P(o).depth, 34)) seats.push(o);
+  });
+  seats.forEach((s) => {
+    const b = new THREE.Box3().setFromObject(s), c = b.getCenter(new THREE.Vector3());
+    const wood = s.material, y0 = 0, y1 = b.min.y;
+    const g = new THREE.Group(); g.position.set(c.x, 0, c.z);
+    const add = (w, h, d, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wood); m.position.set(x, y, z); m.castShadow = true; g.add(m); return m; };
+    const H = y1 - y0, hx = 14.2;
+    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => add(3.4, H, 3.4, sx * hx, y0 + H / 2, sz * hx));
+    // travesaños bajos y bajo el asiento
+    [0.28, 0.9].forEach((f) => {
+      const yy = y0 + H * f;
+      [-1, 1].forEach((sg) => { add(2.2, 2.2, 2 * hx, sg * hx, yy, 0); add(2 * hx, 2.2, 2.2, 0, yy, sg * hx); });
+    });
+    envGroup.add(g);
+  });
+
+  // ---------- sábila (aloe vera) en lugar de los dos conos verdes ----------
+  const cones = [];
+  envGroup.traverse((o) => { if (o.isMesh && o.geometry && o.geometry.type === 'ConeGeometry' && near(P(o).radius, 8) && near(P(o).height, 16)) cones.push(o); });
+  let planterTop = null;
+  envGroup.traverse((o) => { if (o.isMesh && o.geometry && o.geometry.type === 'BoxGeometry' && near(P(o).width, 12) && near(P(o).height, 12) && new THREE.Box3().setFromObject(o).max.y > 80) planterTop = new THREE.Box3().setFromObject(o).max.y; });
+  if (planterTop !== null && cones.length) {
+    let seed = 4242; const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+    const R = (a, b) => a + (b - a) * rnd();
+    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, side: THREE.DoubleSide });
+    cones.forEach((cn) => {
+      const cb = new THREE.Box3().setFromObject(cn), cc = cb.getCenter(new THREE.Vector3());
+      if (cn.parent) cn.parent.remove(cn);
+      const NL = 17, ST = 9;
+      const pos = [], col = [], idx = [];
+      let v = 0;
+      const cBase = new THREE.Color(0xa9c78d), cMid = new THREE.Color(0x5f9a58), cTip = new THREE.Color(0x4a7f45), cRed = new THREE.Color(0x8d6a46), tmp = new THREE.Color();
+      for (let k = 0; k < NL; k++) {
+        const t = k / (NL - 1);                              // 0 = hojas exteriores, 1 = centro
+        const phi = k * 2.399963 + R(-0.15, 0.15);
+        let psi = (0.5 + 0.9 * t) + R(-0.08, 0.08);          // elevación inicial (más vertical en el centro)
+        const L = (1 - t) * 9 + 8.5 + R(-1, 1), w0 = 3.4 - t * 1.0, kap = 0.17 * (1 - 0.55 * t);
+        const cp = Math.cos(phi), sp = Math.sin(phi);
+        let px = 0, py = 0, pz = 0;
+        for (let i = 0; i <= ST; i++) {
+          const u = i / ST;
+          const dx = cp * Math.cos(psi), dy = Math.sin(psi), dz = sp * Math.cos(psi);
+          if (i > 0) { px += dx * L / ST; py += dy * L / ST; pz += dz * L / ST; }
+          psi -= kap;
+          const w = w0 * (u < 0.15 ? 0.6 + u * 2.6 : 1 - (u - 0.15) / 0.85 * 0.93) * 0.5;
+          const sx = -sp, sz = cp;                           // lado horizontal
+          const nx = -Math.sin(psi) * cp, ny = Math.cos(psi), nz = -Math.sin(psi) * sp;   // normal hacia arriba de la hoja
+          const rid = 0.55 * (1 - u * 0.8);
+          pos.push(px - sx * w, py, pz - sz * w, px + nx * rid, py + ny * rid, pz + nz * rid, px + sx * w, py, pz + sz * w);
+          tmp.copy(cBase).lerp(cMid, Math.min(1, u * 2.2)); if (u > 0.8) tmp.lerp(cTip, (u - 0.8) * 5); if (u > 0.93) tmp.lerp(cRed, (u - 0.93) * 10);
+          for (let q = 0; q < 3; q++) col.push(tmp.r * (q === 1 ? 1.06 : 0.96), tmp.g * (q === 1 ? 1.06 : 0.96), tmp.b * (q === 1 ? 1.06 : 0.96));
+          if (i < ST) {
+            const a = v, b = v + 3;
+            idx.push(a, b, a + 1, a + 1, b, b + 1, a + 1, b + 1, a + 2, a + 2, b + 1, b + 2);
+          }
+          v += 3;
+        }
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+      geo.setIndex(idx); geo.computeVertexNormals();
+      const me = new THREE.Mesh(geo, mat); me.position.set(cc.x, planterTop + 0.3, cc.z); me.castShadow = true;
+      envGroup.add(me);
+      const soil = new THREE.Mesh(new THREE.CylinderGeometry(5.2, 5.4, 0.8, 14), new THREE.MeshStandardMaterial({ color: 0x3b2a1c, roughness: 1 }));
+      soil.position.set(cc.x, planterTop + 0.1, cc.z); envGroup.add(soil);
+    });
+  }
+})();
+// Puerta del dormitorio: la hoja no cubría todo el hueco (hueco 82.3 vs hoja 76) -> escalar y centrar
+(function () {
+  try {
+    if (typeof rDoorLeaf !== 'undefined' && rDoorLeaf) {
+      rDoorLeaf.scale.x = 81.6 / 76;
+      rDoorLeaf.scale.y = 1.015;
+    }
+  } catch (e) {}
+})();
+// Cortinas de la puerta terraza: ambas (izq. y der.) con la misma altura, hasta cerca de la barra
+(function () {
+  const list = [];
+  envGroup.traverse((o) => { if (o.isMesh && o.geometry.type === 'CylinderGeometry' && Math.abs(o.geometry.parameters.height - 218) < 1) list.push(o); });
+  list.forEach((o) => { o.scale.y = 230 / 218; o.position.y += 6; });
+})();
         // MODO CINE: baja la pantalla, coloca la TV hacia los sofás, cierra puertas/ventanas con cortinas y baja la luz
         (() => {
           const chk = document.getElementById('projScreenChk');
@@ -4306,7 +4399,7 @@ const PHOTO_DATA = {
           for (let i = 0; i < 128; i++) { const v = 0.78 + 0.22 * Math.abs(Math.sin(i / 128 * Math.PI * 9)); pg.fillStyle = `rgb(${Math.round(231 * v)},${Math.round(223 * v)},${Math.round(209 * v)})`; pg.fillRect(i, 0, 1, 64); }
           const pTex = new THREE.CanvasTexture(pt); pTex.wrapS = pTex.wrapT = THREE.RepeatWrapping; pTex.repeat.set(6, 1);
           const curtMat = new THREE.MeshStandardMaterial({ map: pTex, roughness: 0.9, side: THREE.DoubleSide });
-          const mkCurt = () => { const m = new THREE.Mesh(new THREE.BoxGeometry(3.2, 218, 1), curtMat); m.castShadow = true; m.visible = false; envGroup.add(m); return m; };
+          const mkCurt = () => { const m = new THREE.Mesh(new THREE.BoxGeometry(3.2, 230, 1), curtMat); m.castShadow = true; m.visible = false; envGroup.add(m); return m; };
           const cNear = mkCurt(), cFar = mkCurt();
           // --- estor de la ventana ---
           let wz0 = 0, wz1 = 0, wx = -1.4;
@@ -4331,8 +4424,8 @@ const PHOTO_DATA = {
             origCurt.forEach((o) => { o.visible = !showNew; });
             const L = 12 + (dMid - dz0 - 12) * e;
             cNear.visible = cFar.visible = showNew;
-            cNear.scale.z = L; cNear.position.set(-1.6, 109, dz0 + L / 2);
-            cFar.scale.z = L; cFar.position.set(-1.6, 109, dz1 - L / 2);
+            cNear.scale.z = L; cNear.position.set(-1.6, 115, dz0 + L / 2);
+            cFar.scale.z = L; cFar.position.set(-1.6, 115, dz1 - L / 2);
             cNear.material.map.repeat.set(Math.max(1, L / 12), 1);
             // estor
             const bh = 12 + (BFULL - 12) * e;
@@ -4375,14 +4468,29 @@ const PHOTO_DATA = {
             if (!savedParams) savedParams = { xFinal: params.xFinal, yFinal: params.yFinal, thetaFinal: params.thetaFinal, alphaFinal: params.alphaFinal };
             // búsqueda de la pose de visionado: lo más orientada al sofá principal (≈28° respecto a la pared) y más pegada a la pared posible,
             // sin colisiones, sin necesidad de abrir las hojas de la terraza (para no chocar con cortinas ni vidrios) y con holgura al jamba
-            let best = null;
+            let best = null; const cands = [];
             if (String(g.label).indexOf('Salón') >= 0) {
               for (let x = 30; x <= 74; x += 2) for (let y = 48; y <= 124; y += 4) for (let thc = 8; thc <= 56; thc += 4) for (const al of [75, 90, 105]) {
                 const st = solveKinematics({ x3: x, y3: y, theta: thc, alpha: al, tilt: params.tilt }, { allowAutoPivotAlpha: true });
                 if (st.hasAnyCollision || st.targetDoor1 || st.targetDoor2 || st.clearLeft < 1.0) continue;
                 const cost = Math.abs(thc - 28) * 1.0 + 0.25 * Math.max(0, x - 40) + 0.08 * Math.abs(y - 72) + 0.04 * Math.abs(al - 90);
+                cands.push({ cost, x, y, th: thc, al });
                 if (!best || cost < best.cost) best = { cost, x, y, th: thc, al };
               }
+              // preferir una pose cuyo RECORRIDO completo no obligue a abrir las hojas de la terraza (sin saltos de apertura/cierre)
+              cands.sort((a, b) => a.cost - b.cost);
+              const keep = { xFinal: params.xFinal, yFinal: params.yFinal, thetaFinal: params.thetaFinal, alphaFinal: params.alphaFinal };
+              let clean = null;
+              for (let i = 0; i < Math.min(cands.length, 160) && !clean; i++) {
+                const c = cands[i];
+                params.xFinal = c.x; params.yFinal = c.y; params.thetaFinal = c.th; params.alphaFinal = c.al;
+                let ok = true;
+                try { for (let t = 0.04; t <= 1.0001 && ok; t += 0.04) { const st = solveKinematics(getPoseAtT(t), { allowAutoPivotAlpha: true }); if (st.targetDoor1 || st.targetDoor2 || st.hasAnyCollision) ok = false; } } catch (e) { ok = false; }
+                if (ok) clean = c;
+              }
+              Object.assign(params, keep);
+              window.__cineClean = !!clean;
+              if (clean) best = clean;
             }
             const th = best ? best.th : findSafeAngleAtPoint(g.x3, g.y3, 30, g.alpha);
             if (best) { g = { x3: best.x, y3: best.y, alpha: best.al }; }
