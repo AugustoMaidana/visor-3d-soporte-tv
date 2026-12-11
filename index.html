@@ -4387,7 +4387,7 @@ const PHOTO_DATA = {
   envGroup.traverse((o) => {
     if (!o.isMesh) return;
     const gp = o.geometry.parameters || {};
-    if (o.geometry.type === 'BoxGeometry' && Math.abs(gp.height - 4.2) < 0.01) { o.scale.z = k; }
+    if (o.geometry.type === 'BoxGeometry' && Math.abs(gp.height - 4.2) < 0.01) { const bb = new THREE.Box3().setFromObject(o); if (bb.max.z - bb.min.z > 150 && (bb.min.z + bb.max.z) / 2 > 200 && bb.min.y > 195 && bb.max.x < 3) o.scale.z = k; }
     if (o.geometry.type === 'SphereGeometry' && Math.abs(gp.radius - 0.85) < 0.01) { o.position.z = C + (o.position.z - C) * k; }
   });
 })();
@@ -4430,7 +4430,7 @@ const PHOTO_DATA = {
           const parms = (o) => (o.geometry && o.geometry.parameters) || {};
           const bbox = (o) => new THREE.Box3().setFromObject(o);
           const origCurt = all.filter((o) => (o.geometry.type === 'CylinderGeometry' && Math.abs(parms(o).height - 218) < 0.5) || (o.geometry.type === 'TorusGeometry' && o.position.y > 90 && o.position.y < 94 && (Math.abs(parms(o).radius - 5.6) < 0.2 || Math.abs(parms(o).radius - 7.2) < 0.2)));
-          const pleats = all.filter((o) => o.geometry.type === 'BoxGeometry' && Math.abs(parms(o).height - 4.2) < 0.01);
+          const pleats = all.filter((o) => { if (o.geometry.type !== 'BoxGeometry' || Math.abs(parms(o).height - 4.2) > 0.01) return false; const b = bbox(o), sz = b.max.z - b.min.z; return sz > 150 && (b.min.z + b.max.z) / 2 > 200 && b.max.x < 3 && b.min.x > -8 && b.min.y > 195; });
           const poms = all.filter((o) => o.geometry.type === 'SphereGeometry' && Math.abs(parms(o).radius - 0.85) < 0.01);
           const slideGlass = all.filter((o) => o.geometry.type === 'BoxGeometry' && Math.abs(parms(o).height - 114) < 0.6 && parms(o).width < 1.4).sort((a, b) => parms(a).depth - parms(b).depth)[0];
           const slideStile = all.filter((o) => o.geometry.type === 'BoxGeometry' && Math.abs(parms(o).height - 116) < 0.6 && parms(o).width < 3.2 && parms(o).width > 2.2).sort((a, b) => a.position.z - b.position.z)[0];
