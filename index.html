@@ -4422,10 +4422,10 @@ const PHOTO_DATA = {
             // cortinas
             const showNew = e > 0.004;
             origCurt.forEach((o) => { o.visible = !showNew; });
-            const L = 12 + (dMid - dz0 - 12) * e;
+            const L = 16 + (dMid - dz0 - 16) * e, LF = 26 + (dMid - dz0 - 26) * e;
             cNear.visible = cFar.visible = showNew;
             cNear.scale.z = L; cNear.position.set(-1.6, 115, dz0 + L / 2);
-            cFar.scale.z = L; cFar.position.set(-1.6, 115, dz1 - L / 2);
+            cFar.scale.z = LF; cFar.position.set(-1.6, 115, dz1 - LF / 2);
             cNear.material.map.repeat.set(Math.max(1, L / 12), 1);
             // estor
             const bh = 12 + (BFULL - 12) * e;
