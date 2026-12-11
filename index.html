@@ -3116,11 +3116,15 @@
             g.position.set(lx[0], y + (h + 2.6) / 2, lx[1]); g.rotation.set(-0.12, ry, 0); cg2.add(g);
           };
           // frontón con arco bajo la cornisa (compartimento superior): costados + arco moldurado
-          { const xl = -L / 2 + 5, xr = L / 2 - 3, xc = (xl + xr) / 2, yb = 198, ys = 214, yt = 239, leg = 2.2, rx = (xr - xl) / 2 - leg;
+          { const xl = -L / 2 + 5, xr = L / 2 - 3, xc = (xl + xr) / 2, yb = 199, ys = 212, yt = 239, leg = 2.2, rx = (xr - xl) / 2 - leg;
             const sh = new THREE.Shape(); sh.moveTo(xl, yt); sh.lineTo(xr, yt); sh.lineTo(xr, yb); sh.lineTo(xr - leg, yb); sh.lineTo(xr - leg, ys);
-            sh.absellipse(xc, ys, rx, 16, 0, Math.PI, false, 0); sh.lineTo(xl + leg, yb); sh.lineTo(xl, yb); sh.closePath();
+            sh.absellipse(xc, ys, rx, 7.5, 0, Math.PI, false, 0); sh.lineTo(xl + leg, yb); sh.lineTo(xl, yb); sh.closePath();
             const ag = new THREE.ExtrudeGeometry(sh, { depth: 2.2, bevelEnabled: true, bevelThickness: 0.35, bevelSize: 0.35, bevelSegments: 2, curveSegments: 28 });
             add(ag, woodMat, 0, 0, -0.2, dg2); }
+          // cajón cerrado en la diagonal, entre las repisas bajas (donde antes estaban las letras)
+          { add(new THREE.BoxGeometry(L - 8, 15.5, 2.2), woodMat, 1, 68.5, -0.1, dg2);
+            add(new THREE.BoxGeometry(L - 14, 9.5, 0.8), woodTrimMat, 1, 68.5, 1.1, dg2);
+            const rg = new THREE.Mesh(new THREE.TorusGeometry(1.25, 0.24, 8, 18), knobMat); rg.position.set(1, 68, 1.9); dg2.add(rg); }
           // cajones cerrados: bahía izquierda (2) y bahía derecha (1), bajo las repisas como en la foto
           { const bays = [[prFx(rightCabX + 3.6), prFx(rightCabX + 36), [[67.5, 15], [117.5, 16]]], [prFx(rightCabX + 39.6), prFx(rightCabX + 104), [[67.5, 15]]]];
             const ringG = new THREE.TorusGeometry(1.25, 0.24, 8, 18);
@@ -4226,13 +4230,13 @@ const PHOTO_DATA = {
       const wv = MM(0xffffff, 0.8, 0, { map: weave });
       B.add(new THREE.PlaneGeometry(1.1, 9.8), wv, [-5.9, 0, 0.92]); B.add(new THREE.PlaneGeometry(1.1, 9.8), wv, [5.9, 0, 0.92]);
       stand(12.8, 9.8, 1.8); })));
-    diag(0.27, 3.3, 131.5, () => tilt(-0.28, () => B.at(0, 5.6, 0.5, 0, 1, () => {      // marco de aluminio con paspartú naranja (acto académico)
+    diag(0.27, 3.3, 131.5, () => tilt(-0.16, () => B.at(0, 5.6, 0.5, 0, 1, () => {      // marco de aluminio con paspartú naranja (acto académico)
       pframe(12.8, 11.4, 0.5, 0xb9bcbf, 0.25, 0.9, 'acto', 1.2, 0xe5560b, 1.7);
       stand(12.8, 11.4, 1.2); })));
     // === balda 180 ===
-    diag(0.34, 3.4, 185.5, () => tilt(-0.1, () => B.at(0, 9.2, 0.5, 0, 1, () => {      // foto antigua en marco de madera naranja
-      archFrame(22, 17.5, 1.9, 3.6, 0xc9631b, 'boy', 2.2, 0xe9dcc0, 0.35);
-      stand(22, 17.5, 2.2); })));
+    diag(0.34, 3.4, 185.5, () => tilt(-0.07, () => B.at(0, 9.3, 0.5, 0, 1, () => {      // foto antigua en marco de madera naranja
+      archFrame(25.5, 17.6, 1.7, 1.9, 0xc9631b, 'boy', 2.2, 0xe9dcc0, 0.35);
+      stand(25.5, 17.6, 2.2); })));
     diag(0.76, 3.0, 185.5, () => tilt(-0.12, () => B.at(0, 4.2, 0.5, 0, 1, () => {      // marquito pequeño con retrato
       pframe(4.6, 7.4, 0.8, 0xc9631b, 0.5, 0.05, 'boysm', 1.2, 0, 0);
       stand(4.6, 7.4, 1.2); })));
@@ -4242,8 +4246,11 @@ const PHOTO_DATA = {
     const A = new THREE.Shape(); A.moveTo(0, 0); A.lineTo(2.6, 0); A.lineTo(3.4, 2.6); A.lineTo(7.2, 2.6); A.lineTo(8, 0); A.lineTo(10.6, 0); A.lineTo(6.8, 11); A.lineTo(3.8, 11); A.closePath();
     const ex = { depth: 2.2, bevelEnabled: true, bevelThickness: 0.3, bevelSize: 0.28, bevelSegments: 2 };
     const gK = new THREE.ExtrudeGeometry(K, ex), gA = new THREE.ExtrudeGeometry(A, ex);
-    diag(0.62, 4.4, 60, () => { B.add(gK, lm, [-4.6, 0.4, -1.1]); [[-3.4, 5.4], [-1.2, 9.4], [1.8, 2.2], [3.6, 9.4]].forEach(([x, y]) => B.add(SPH(0.4, 6, 5), pt, [x, 0.4 + y, 1.6])); });
-    diag(0.30, 4.4, 60, () => { B.add(gA, lm, [-5.3, 0.4, -1.1]); [[-3.2, 1.6], [-0.9, 8.4], [0, 4.6], [3.4, 1.6]].forEach(([x, y]) => B.add(SPH(0.4, 6, 5), pt, [x, 0.4 + y, 1.6])); });
+    { const lcx = (prFx(rightCabX + 3.6) + prFx(rightCabX + 36)) / 2;
+      B.at(lcx, 77.5, 13, 0, 1, () => {
+        B.add(gK, lm, [-10.4, 0.2, 0]); [[-3.4, 5.4], [-1.2, 9.4], [1.8, 2.2], [3.6, 9.4]].forEach(([x, y]) => B.add(SPH(0.4, 6, 5), pt, [-5.8 + x, 0.2 + y, 2.5]));
+        B.add(gA, lm, [1.6, 0.2, 0]); [[-3.2, 1.6], [-0.9, 8.4], [0, 4.6], [3.4, 1.6]].forEach(([x, y]) => B.add(SPH(0.4, 6, 5), pt, [6.9 + x, 0.2 + y, 2.5]));
+      }); }
   })();
 
   // ============================== CONSOLA BLANCA ==============================
@@ -4594,7 +4601,22 @@ const PHOTO_DATA = {
             envGroup.traverse((o) => { if (!o.isMesh) return; const bb = new THREE.Box3().setFromObject(o), c = bb.getCenter(new THREE.Vector3()), sz = bb.getSize(new THREE.Vector3());
               if (sz.z < 100 && c.x > -30 && c.x < -4 && c.y > 85 && c.y < 125 && c.z > 250 && c.z < 340 && bb.min.y > 84.5 && bb.min.x < -8) mv.push(o); });
             const solid = new THREE.MeshStandardMaterial({ color: 0xf7f7f4, roughness: 0.55 });
-            mv.forEach((o) => { o.position.x += SHX; if (o.geometry.type === 'BoxGeometry') { o.material = solid; } else if (o.geometry.type === 'BufferGeometry') { o.scale.set(0.52, 0.75, 0.52); } });
+            const zc2 = (wz0 + wz1) / 2, plen = (wz1 - wz0) - 18;
+            const zs = mv.filter((o) => o.geometry.type !== 'BoxGeometry').map((o) => new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3()).z);
+            const zmid = (Math.min.apply(null, zs) + Math.max.apply(null, zs)) / 2;
+            mv.forEach((o) => { o.position.x += SHX;
+              const c = new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3());
+              if (o.geometry.type === 'BoxGeometry') { o.material = solid; const k = plen / 78; o.scale.z *= k; o.position.z += zc2 - c.z; }
+              else { if (o.geometry.type === 'BufferGeometry') o.scale.set(0.52, 0.75, 0.52); o.position.z += (zc2 + (c.z < zmid ? -1 : 1) * plen * 0.36) - c.z; } });
+            // tierra y flores en el centro del plantero
+            const soilS = new THREE.Mesh(new THREE.BoxGeometry(9.6, 0.8, plen - 3), new THREE.MeshStandardMaterial({ color: 0x3b2a1c, roughness: 1 })); soilS.position.set(-23, 98.3, zc2); envGroup.add(soilS);
+            const stemM2 = new THREE.MeshStandardMaterial({ color: 0x4f8a3c, roughness: 0.8 }), cols = [0xe8467c, 0xf7c531, 0xe53935, 0x9b5de5, 0xff8fb1, 0xffffff];
+            for (let i = 0; i < 17; i++) { const zz = zc2 + (i - 8) * (plen * 0.5 / 8) + ((i * 37) % 5 - 2) * 0.8, hh = 7 + ((i * 53) % 7), xx = -23 + (((i * 29) % 7) - 3) * 0.9;
+              const st = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, hh, 5), stemM2); st.position.set(xx, 98.6 + hh / 2, zz); envGroup.add(st);
+              const lf = new THREE.Mesh(new THREE.SphereGeometry(1.1, 6, 5), stemM2); lf.scale.set(1, 0.3, 0.6); lf.position.set(xx, 99.6 + hh * 0.3, zz + 0.9); lf.rotation.z = 0.5; envGroup.add(lf);
+              const fm = new THREE.MeshStandardMaterial({ color: cols[i % cols.length], roughness: 0.6 });
+              for (let q = 0; q < 6; q++) { const pt2 = new THREE.Mesh(new THREE.SphereGeometry(0.85, 6, 5), fm); pt2.scale.set(1, 0.45, 1); const an = q * Math.PI / 3; pt2.position.set(xx + Math.cos(an) * 1.0, 98.6 + hh, zz + Math.sin(an) * 1.0); envGroup.add(pt2); }
+              const ce = new THREE.Mesh(new THREE.SphereGeometry(0.6, 6, 5), new THREE.MeshStandardMaterial({ color: 0xf2b705 })); ce.position.set(xx, 98.8 + hh, zz); envGroup.add(ce); }
             const sillM = new THREE.MeshStandardMaterial({ color: 0xd8d3c6, roughness: 0.85 });
             const sill = new THREE.Mesh(new THREE.BoxGeometry(22, 2.4, wz1 - wz0 + 4), sillM); sill.position.set(-21, 84.8, (wz0 + wz1) / 2); sill.castShadow = true; sill.receiveShadow = true; envGroup.add(sill);
             const lipS = new THREE.Mesh(new THREE.BoxGeometry(1.2, 3.4, wz1 - wz0 + 4), sillM); lipS.position.set(-31.6, 85.5, (wz0 + wz1) / 2); envGroup.add(lipS); }
@@ -4602,7 +4624,7 @@ const PHOTO_DATA = {
           const romM = new THREE.MeshStandardMaterial({ color: 0xe6e0d0, roughness: 0.96 });
           pleats.forEach((p) => { p.visible = false; });
           { const wl = wz1 - wz0;
-            const foldM = []; [205.2, 208.6, 212.0, 215.4].forEach((y, i) => { const f = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 2.1, wl - i * 1.2, 16), romM); f.rotation.x = Math.PI / 2; f.scale.set(1.25, 1, 1); f.position.set(3.2 + i * 0.1, y, (wz0 + wz1) / 2); f.castShadow = true; envGroup.add(f); foldM.push(f); });
+            const foldM = []; [205.2, 208.6, 212.0, 215.4].forEach((y, i) => { const f = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 2.1, wl - i * 1.2, 16), romM); f.rotation.x = Math.PI / 2; f.scale.set(1.25, 1, 1); f.position.set(3.2 + i * 0.1, y, (wz0 + wz1) / 2); f.castShadow = true; envGroup.add(f); f.userData.y0 = y; foldM.push(f); });
             var __folds = foldM;
             const hb = new THREE.Mesh(new THREE.BoxGeometry(5.6, 3.2, wl), romM); hb.position.set(2.8, 218.6, (wz0 + wz1) / 2); envGroup.add(hb); }
           const bt = document.createElement('canvas'); bt.width = 16; bt.height = 128; const bg = bt.getContext('2d');
@@ -4636,8 +4658,8 @@ const PHOTO_DATA = {
             });
             // estor
             const bh = 0.6 + (BFULL - 0.6) * e;
-            { const sf = Math.max(0, 1 - e / 0.3); __folds.forEach((f) => { f.visible = sf > 0.03; f.scale.set(1.25 * sf, 1, sf); });
-              const A = Math.round(0.14 * sf * 40) / 40; if (A !== lastA) { lastA = A; drawB(A); bTex.needsUpdate = true; } }
+            { __folds.forEach((f, i) => { const sf = Math.max(0, Math.min(1, 1 - (e - i * 0.13) / 0.42)), ss = sf * sf * (3 - 2 * sf); f.visible = ss > 0.02; f.scale.set(1.25 * ss, 1, ss); f.position.y = f.userData.y0 - (1 - ss) * 1.4; });
+              const g = Math.max(0, Math.min(1, 1 - e / 0.9)), A = Math.round(0.14 * g * g * (3 - 2 * g) * 40) / 40; if (A !== lastA) { lastA = A; drawB(A); bTex.needsUpdate = true; } }
             blind.visible = e > 0.004; blind.scale.y = bh; blind.position.y = BTOP - bh / 2; blind.material.map.repeat.set(1, bh / 32);
             poms.forEach((pm) => { if (pm.userData.py0) pm.position.y = pm.userData.py0 - (bh - 0.6); });
             winShutter(0.6 + (WIN_FULL - 0.6) * e); doorShutter(0.6 + (DOOR_FULL - 0.6) * e);
