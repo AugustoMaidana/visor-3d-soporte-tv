@@ -3121,6 +3121,17 @@
             sh.absellipse(xc, ys, rx, 16, 0, Math.PI, false, 0); sh.lineTo(xl + leg, yb); sh.lineTo(xl, yb); sh.closePath();
             const ag = new THREE.ExtrudeGeometry(sh, { depth: 2.2, bevelEnabled: true, bevelThickness: 0.35, bevelSize: 0.35, bevelSegments: 2, curveSegments: 28 });
             add(ag, woodMat, 0, 0, -0.2, dg2); }
+          // cajones cerrados: bahía izquierda (2) y bahía derecha (1), bajo las repisas como en la foto
+          { const bays = [[prFx(rightCabX + 3.6), prFx(rightCabX + 36), [[67.5, 15], [117.5, 16]]], [prFx(rightCabX + 39.6), prFx(rightCabX + 104), [[67.5, 15]]]];
+            const ringG = new THREE.TorusGeometry(1.25, 0.24, 8, 18);
+            bays.forEach(([xa, xb, list]) => { const w = xb - xa, cx = (xa + xb) / 2;
+              list.forEach(([yc, h]) => {
+                add(new THREE.BoxGeometry(w - 1, h, 2.2), woodMat, cx, yc, D - 1.2);
+                add(new THREE.BoxGeometry(w - 7, h - 6, 0.9), woodTrimMat, cx, yc, D - 0.05);
+                add(new THREE.BoxGeometry(w - 4.4, 0.8, 0.6), woodTrimMat, cx, yc + h / 2 - 0.4, D - 0.1);
+                const hx = w > 40 ? [-w * 0.3, w * 0.3] : [0];
+                hx.forEach((dx) => { const r = new THREE.Mesh(ringG, knobMat); r.position.set(cx + dx, yc - 0.5, D + 0.6); cg2.add(r); add(new THREE.CylinderGeometry(0.5, 0.5, 0.7, 10), knobMat, cx + dx, yc + 0.9, D + 0.2).rotation.x = Math.PI / 2; });
+              }); }); }
           envGroup.add(cg2);
         })();
         // MOLDURAS, ARCOS Y PANELES ALZADOS DEL MUEBLE (coordenadas finales, frente del mueble en z=29)
@@ -4048,15 +4059,39 @@ const PHOTO_DATA = {
   // -- C (x 369..449): flores secas, virgen, vela, libro, marco, altavoces y daga
   function dagger(x, y, z, s) {
     B.at(x, y, z, 0, s, () => {
-      const wd = MM(0xdcb878, 0.6);
-      B.add(BOX(24, 1.2, 8), wd, [0, 0.6, 0]);
-      [-6, 6].forEach((dx) => { B.add(BOX(1.6, 13, 1.6), wd, [dx, 7.5, 0]); B.add(BOX(2.6, 1, 2.6), wd, [dx, 14, 0]); });
-      const sv = MM(0xbab6a6, 0.28, 0.9);
-      B.add(CYL(1.6, 1.0, 30, 10), sv, [0, 15, 0], [0, 0, Math.PI / 2], 1);
-      for (let k = 0; k < 7; k++) B.add(new THREE.TorusGeometry(1.5 - k * 0.07, 0.28, 5, 12), sv, [-11 + k * 3.4, 15, 0], [0, Math.PI / 2, 0]);
-      B.add(CYL(0.8, 0.8, 10, 8), MM(0xc8c4b4, 0.3, 0.9), [-18, 15.3, 0], [0, 0, Math.PI / 2]);          // empuñadura
-      B.add(BOX(0.8, 7, 3.4), sv, [-14.2, 15.3, 0]); B.add(SPH(1.4, 8, 6), sv, [-23.5, 15.3, 0], [0, 0, 0], [1.3, 1, 1]);
-      B.add(SPH(1.1, 8, 6), sv, [16, 15, 0]);
+      const wd = MM(0xdcb878, 0.55), wd2 = MM(0xc79a55, 0.6);
+      const sv = MM(0xb9b296, 0.26, 0.9), br = MM(0x8a6a2a, 0.35, 0.85), dk = MM(0x4a3d22, 0.5, 0.6);
+      // soporte de madera clara: base biselada y dos montantes con muesca
+      B.add(BOX(27, 1.3, 8), wd, [0, 0.65, 0]); B.add(BOX(25, 0.5, 7), wd2, [0, 1.5, 0]);
+      [-7.4, 5.8].forEach((dx) => {
+        B.add(BOX(1.7, 12.6, 1.8), wd, [dx, 8.1, 0]);
+        B.add(BOX(0.5, 1.6, 2.2), wd2, [dx - 0.9, 13.6, 0]); B.add(BOX(0.5, 1.6, 2.2), wd2, [dx + 0.9, 13.6, 0]);
+        B.add(BOX(2.6, 0.5, 2.6), wd2, [dx, 2.2, 0]);
+      });
+      const yc = 15.2;
+      // vaina repujada (más ancha hacia la punta, estrecha hacia la boca)
+      B.add(lathe([[0, 0], [1.1, 0.35], [2.2, 1.6], [2.55, 5], [2.3, 10], [1.8, 16], [1.35, 20.5], [1.25, 21.4], [0, 21.4]], 20), sv, [-16.3, yc, 0], [0, 0, -Math.PI / 2]);
+      // bandas y volutas grabadas sobre la vaina
+      [-13.2, -8.5, -3.8, 0.6].forEach((dx, i) => { B.add(new THREE.TorusGeometry(2.45 - i * 0.18, 0.2, 6, 20), br, [dx, yc, 0], [0, Math.PI / 2, 0]); });
+      [[-11, 0.5], [-6.1, 0.45], [-1.6, 0.4]].forEach(([dx, sc]) => {
+        B.add(BOX(1.5, 1.5, 0.5), br, [dx, yc, 2.3 - dx * 0.0], [0, 0, Math.PI / 4]);              // rombo central
+        B.add(BOX(1.5, 1.5, 0.5), br, [dx, yc, -2.3], [0, 0, Math.PI / 4]);
+        for (let k = 0; k < 6; k++) { const a = k * 1.05; B.add(SPH(0.22, 5, 4), dk, [dx + Math.cos(a) * 1.35, yc + Math.sin(a) * 0.9, 2.45 - 0.1 * k * 0.0]); }
+      });
+      // roleo de la contera (voluta)
+      B.add(new THREE.TorusGeometry(1.7, 0.42, 7, 16, Math.PI * 1.55), sv, [-19, yc + 1.3, 0], [0, 0, 0.6]);
+      B.add(new THREE.TorusGeometry(1.3, 0.38, 7, 14, Math.PI * 1.55), sv, [-19.4, yc - 1.4, 0], [0, 0, Math.PI + 0.9]);
+      B.add(BOX(2.2, 0.9, 0.55), sv, [-17.1, yc, 0.0]); B.add(SPH(0.55, 6, 5), br, [-20.2, yc + 0.2, 0]);
+      // boca con virola dorada y guarda
+      B.add(CYL(1.55, 1.55, 1.4, 16), br, [5.1, yc, 0], [0, 0, Math.PI / 2]);
+      B.add(CYL(1.2, 1.2, 0.5, 16), sv, [5.95, yc, 0], [0, 0, Math.PI / 2]);
+      // empuñadura de plata labrada con anillos y pomo
+      B.add(lathe([[0, 0], [1.0, 0], [0.95, 2], [1.12, 5], [1.15, 9.5], [1.05, 12.5], [0, 12.6]], 16), sv, [6.2, yc, 0], [0, 0, -Math.PI / 2]);
+      [7.8, 10.2, 12.6, 15.0, 17.2].forEach((dx) => B.add(new THREE.TorusGeometry(1.1, 0.16, 5, 14), br, [dx, yc, 0], [0, Math.PI / 2, 0]));
+      B.add(SPH(1.5, 12, 9), sv, [19.5, yc, 0], [0, 0, 0], [0.9, 1, 1]); B.add(SPH(0.5, 6, 5), br, [20.6, yc, 0]);
+      // botella verde detrás (etiqueta clara)
+      B.add(lathe([[0, 0], [1.9, 0], [2.0, 6], [1.2, 9], [0.7, 10], [0.75, 12.5], [0, 12.5]], 14), MM(0x1c3a1e, 0.25, 0.1), [-9.5, 1.6, -3.3]);
+      B.add(CYL(2.02, 2.02, 3.4, 14), MM(0xe6e0c8, 0.7), [-9.5, 5.4, -3.3]);
     });
   }
   // jarrón de cristal con piedras blancas y flores secas
@@ -4106,10 +4141,12 @@ const PHOTO_DATA = {
     });
   });
   [[395, 0], [440, 0]].forEach(([x]) => {
-    B.add(CYL(4.4, 5.2, 10, 20), MM(0xf5f5f2, 0.3), [x, 83.5, 14]);
-    B.add(CYL(5.3, 5.3, 1.6, 20), MM(0x111111, 0.4), [x, 78.8, 14]);
-    B.add(CYL(4.3, 4.3, 0.2, 20), MM(0x151515, 0.3), [x, 88.6, 14]);
-    B.add(SPH(0.35, 6, 5), MM(0x4aa8ff, 0.2, 0, { emissive: 0x2a88ff, emissiveIntensity: 1.5 }), [x, 79.2, 19.4]);
+    B.add(CYL(5.5, 4.3, 9.6, 28), MM(0xf6f6f3, 0.3), [x, 83.8, 14]);                    // cuerpo troncocónico blanco (más ancho arriba)
+    B.add(CYL(5.0, 5.3, 2.6, 28), MM(0x131313, 0.4), [x, 79.3, 14]);                    // base negra
+    B.add(CYL(5.0, 5.0, 0.2, 28), MM(0x1a1a1a, 0.9), [x, 88.7, 14]);                    // rejilla superior
+    B.add(CYL(5.2, 5.5, 0.35, 28), MM(0xe9e9e5, 0.3), [x, 88.5, 14]);
+    B.add(new THREE.TorusGeometry(0.55, 0.12, 6, 16), MM(0xdddddd, 0.3, 0.2), [x, 79.2, 19.45], [0, 0, 0]);   // icono de encendido
+    B.add(BOX(0.12, 0.55, 0.1), MM(0xdddddd, 0.3, 0.2), [x, 79.5, 19.45]);
   });
   dagger(417, 78, 14, 0.95);
 
@@ -4480,6 +4517,13 @@ const PHOTO_DATA = {
     if (o.geometry.type === 'SphereGeometry' && Math.abs(gp.radius - 0.85) < 0.01) { o.position.z = C + (o.position.z - C) * k; }
   });
 })();
+
+// retirar el cono gris/negro (funda) junto a la puerta-ventana del balcón
+(function () {
+  const rm = [];
+  envGroup.traverse((o) => { if (o.isMesh && o.geometry && o.geometry.type === 'ConeGeometry' && o.geometry.parameters && Math.abs(o.geometry.parameters.radius - 28) < 0.1 && Math.abs(o.geometry.parameters.height - 78) < 0.1) rm.push(o); });
+  rm.forEach((o) => { if (o.parent) o.parent.remove(o); });
+})();
         // MODO CINE: baja la pantalla, coloca la TV hacia los sofás, cierra puertas/ventanas con cortinas y baja la luz
         (() => {
           const chk = document.getElementById('projScreenChk');
@@ -4530,7 +4574,7 @@ const PHOTO_DATA = {
             g.fillStyle = gr; g.fillRect(0, 0, 16, 64); g.fillStyle = 'rgba(60,60,55,0.55)'; g.fillRect(0, 61, 16, 3); g.fillStyle = 'rgba(255,255,255,0.7)'; g.fillRect(0, 0, 16, 2);
             const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t; };
           const mkShutter = (z0, z1, topY, fullH, castY) => {
-            const len = z1 - z0, zc = (z0 + z1) / 2, TX = -17;
+            const len = z1 - z0, zc = (z0 + z1) / 2, TX = -14.5;
             const tex = mkSlatTex(), slatM = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.42, metalness: 0.08 });
             const alu = new THREE.MeshStandardMaterial({ color: 0xe9e9e4, roughness: 0.4, metalness: 0.35 }), dk = new THREE.MeshStandardMaterial({ color: 0x8c8c86, roughness: 0.5, metalness: 0.5 });
             const fab = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1, len), slatM); fab.position.set(TX, topY, zc); fab.castShadow = true; envGroup.add(fab);
@@ -4545,15 +4589,15 @@ const PHOTO_DATA = {
           const winShutter = mkShutter(wz0 + 2, wz1 - 2, 206.5, 119, 210.6);
           const doorShutter = mkShutter(dz0 + 1.5, dz1 - 1.5, 212, 207, 216.4);
           const WIN_FULL = 119, DOOR_FULL = 207;
-          // antepecho ampliado hacia el exterior y jardinera con sábilas desplazada por delante de la persiana
-          { const SHX = -18, mv = [];
-            envGroup.traverse((o) => { if (!o.isMesh) return; const bb = new THREE.Box3().setFromObject(o), c = bb.getCenter(new THREE.Vector3());
-              if (c.x > -30 && c.x < -4 && c.y > 85 && c.y < 125 && c.z > 250 && c.z < 340 && bb.min.y > 84.5) mv.push(o); });
-            mv.forEach((o) => { o.position.x += SHX; });
-            const sillM = new THREE.MeshStandardMaterial({ color: 0xcfc9bc, roughness: 0.85 });
-            const sill = new THREE.Mesh(new THREE.BoxGeometry(37, 2.6, wz1 - wz0 + 4), sillM); sill.position.set(-28.5, 84.7, (wz0 + wz1) / 2); sill.castShadow = true; sill.receiveShadow = true; envGroup.add(sill);
-            const lipS = new THREE.Mesh(new THREE.BoxGeometry(1.4, 4, wz1 - wz0 + 4), sillM); lipS.position.set(-46.5, 85.4, (wz0 + wz1) / 2); envGroup.add(lipS); }
-
+          // antepecho ampliado unos centímetros hacia el exterior; jardinera blanca sólida con sábilas por delante de la persiana
+          { const SHX = -6, mv = [];
+            envGroup.traverse((o) => { if (!o.isMesh) return; const bb = new THREE.Box3().setFromObject(o), c = bb.getCenter(new THREE.Vector3()), sz = bb.getSize(new THREE.Vector3());
+              if (sz.z < 100 && c.x > -30 && c.x < -4 && c.y > 85 && c.y < 125 && c.z > 250 && c.z < 340 && bb.min.y > 84.5 && bb.min.x < -8) mv.push(o); });
+            const solid = new THREE.MeshStandardMaterial({ color: 0xf7f7f4, roughness: 0.55 });
+            mv.forEach((o) => { o.position.x += SHX; if (o.geometry.type === 'BoxGeometry') { o.material = solid; } else if (o.geometry.type === 'BufferGeometry') { o.scale.set(0.52, 0.75, 0.52); } });
+            const sillM = new THREE.MeshStandardMaterial({ color: 0xd8d3c6, roughness: 0.85 });
+            const sill = new THREE.Mesh(new THREE.BoxGeometry(22, 2.4, wz1 - wz0 + 4), sillM); sill.position.set(-21, 84.8, (wz0 + wz1) / 2); sill.castShadow = true; sill.receiveShadow = true; envGroup.add(sill);
+            const lipS = new THREE.Mesh(new THREE.BoxGeometry(1.2, 3.4, wz1 - wz0 + 4), sillM); lipS.position.set(-31.6, 85.5, (wz0 + wz1) / 2); envGroup.add(lipS); }
           // store interior de tela (romano) de la ventana: haz plegado arriba con flecos de pompones; al bajar se despliega
           const romM = new THREE.MeshStandardMaterial({ color: 0xe6e0d0, roughness: 0.96 });
           pleats.forEach((p) => { p.visible = false; });
@@ -4592,7 +4636,7 @@ const PHOTO_DATA = {
             });
             // estor
             const bh = 0.6 + (BFULL - 0.6) * e;
-            { const sf = Math.max(0, 1 - e / 0.3); __folds.forEach((f) => { f.visible = sf > 0.03; f.scale.set(1.25 * sf, sf, 1); });
+            { const sf = Math.max(0, 1 - e / 0.3); __folds.forEach((f) => { f.visible = sf > 0.03; f.scale.set(1.25 * sf, 1, sf); });
               const A = Math.round(0.14 * sf * 40) / 40; if (A !== lastA) { lastA = A; drawB(A); bTex.needsUpdate = true; } }
             blind.visible = e > 0.004; blind.scale.y = bh; blind.position.y = BTOP - bh / 2; blind.material.map.repeat.set(1, bh / 32);
             poms.forEach((pm) => { if (pm.userData.py0) pm.position.y = pm.userData.py0 - (bh - 0.6); });
