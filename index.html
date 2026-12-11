@@ -4073,26 +4073,39 @@ const PHOTO_DATA = {
         B.add(BOX(2.6, 0.5, 2.6), wd2, [dx, 2.2, 0]);
       });
       const yc = 15.2;
-      // vaina repujada (más ancha hacia la punta, estrecha hacia la boca)
-      B.add(lathe([[0, 0], [1.1, 0.35], [2.2, 1.6], [2.55, 5], [2.3, 10], [1.8, 16], [1.35, 20.5], [1.25, 21.4], [0, 21.4]], 20), sv, [-16.3, yc, 0], [0, 0, -Math.PI / 2]);
-      // bandas y volutas grabadas sobre la vaina
-      [-13.2, -8.5, -3.8, 0.6].forEach((dx, i) => { B.add(new THREE.TorusGeometry(2.45 - i * 0.18, 0.2, 6, 20), br, [dx, yc, 0], [0, Math.PI / 2, 0]); });
-      [[-11, 0.5], [-6.1, 0.45], [-1.6, 0.4]].forEach(([dx, sc]) => {
-        B.add(BOX(1.5, 1.5, 0.5), br, [dx, yc, 2.3 - dx * 0.0], [0, 0, Math.PI / 4]);              // rombo central
-        B.add(BOX(1.5, 1.5, 0.5), br, [dx, yc, -2.3], [0, 0, Math.PI / 4]);
-        for (let k = 0; k < 6; k++) { const a = k * 1.05; B.add(SPH(0.22, 5, 4), dk, [dx + Math.cos(a) * 1.35, yc + Math.sin(a) * 0.9, 2.45 - 0.1 * k * 0.0]); }
+      // textura de plata repujada (volutas y hojas) para vaina y empuñadura
+      if (!dagger.tex) dagger.tex = cvs(256, 384, (g, w, h) => {
+        g.fillStyle = '#c7c1a4'; g.fillRect(0, 0, w, h);
+        g.strokeStyle = '#6b6346'; g.fillStyle = '#7d7550'; g.lineWidth = 3;
+        for (let row = 0; row < 6; row++) {
+          const y0 = row * 64 + 32;
+          g.beginPath(); for (let x = 0; x <= w; x += 4) { const y = y0 + Math.sin(x / 256 * Math.PI * 4 + row) * 15; if (x === 0) g.moveTo(x, y); else g.lineTo(x, y); } g.stroke();
+          for (let k = 0; k < 4; k++) { const x = 32 + k * 64, y = y0 + Math.sin(x / 256 * Math.PI * 4 + row) * 15; g.beginPath(); g.ellipse(x, y - 10, 5, 12, 0.6, 0, 7); g.fill(); g.beginPath(); g.ellipse(x + 14, y + 10, 5, 12, -0.6, 0, 7); g.fill(); g.beginPath(); g.arc(x + 30, y, 4, 0, 7); g.fill(); }
+        }
+        g.fillStyle = 'rgba(255,255,255,0.18)'; g.fillRect(0, 0, 20, h);
       });
-      // roleo de la contera (voluta)
-      B.add(new THREE.TorusGeometry(1.7, 0.42, 7, 16, Math.PI * 1.55), sv, [-19, yc + 1.3, 0], [0, 0, 0.6]);
-      B.add(new THREE.TorusGeometry(1.3, 0.38, 7, 14, Math.PI * 1.55), sv, [-19.4, yc - 1.4, 0], [0, 0, Math.PI + 0.9]);
-      B.add(BOX(2.2, 0.9, 0.55), sv, [-17.1, yc, 0.0]); B.add(SPH(0.55, 6, 5), br, [-20.2, yc + 0.2, 0]);
-      // boca con virola dorada y guarda
-      B.add(CYL(1.55, 1.55, 1.4, 16), br, [5.1, yc, 0], [0, 0, Math.PI / 2]);
-      B.add(CYL(1.2, 1.2, 0.5, 16), sv, [5.95, yc, 0], [0, 0, Math.PI / 2]);
-      // empuñadura de plata labrada con anillos y pomo
-      B.add(lathe([[0, 0], [1.0, 0], [0.95, 2], [1.12, 5], [1.15, 9.5], [1.05, 12.5], [0, 12.6]], 16), sv, [6.2, yc, 0], [0, 0, -Math.PI / 2]);
-      [7.8, 10.2, 12.6, 15.0, 17.2].forEach((dx) => B.add(new THREE.TorusGeometry(1.1, 0.16, 5, 14), br, [dx, yc, 0], [0, Math.PI / 2, 0]));
-      B.add(SPH(1.5, 12, 9), sv, [19.5, yc, 0], [0, 0, 0], [0.9, 1, 1]); B.add(SPH(0.5, 6, 5), br, [20.6, yc, 0]);
+      dagger.tex.wrapS = dagger.tex.wrapT = THREE.RepeatWrapping;
+      const eng = MM(0xffffff, 0.3, 0.8, { map: dagger.tex }), gold = MM(0xb98c34, 0.3, 0.9);
+      // vaina: sección aplanada, ancha cerca de la boca y afinada hacia la punta
+      B.add(lathe([[0, 0], [0.8, 0.4], [1.5, 1.8], [1.95, 5], [2.2, 10], [2.35, 16], [2.4, 20.6], [0, 20.8]], 28), eng, [-16.8, yc, 0], [0, 0, -Math.PI / 2], [1, 1, 0.64]);
+      // bocallave y contera dorada
+      B.add(CYL(2.5, 2.5, 1.5, 24), gold, [4.6, yc, 0], [0, 0, Math.PI / 2], [1, 1, 0.66]);
+      B.add(CYL(2.2, 2.35, 0.6, 24), gold, [-15.2, yc, 0], [0, 0, Math.PI / 2], [1, 1, 0.64]);
+      // rombos de bronce sobre la vaina (ambas caras)
+      [-11.5, -6.5, -1.5].forEach((dx) => [1, -1].forEach((sg) => { B.add(BOX(1.7, 1.7, 0.35), gold, [dx, yc, sg * 1.5], [0, 0, Math.PI / 4]); }));
+      // gavilán (guarda) en la punta: barra transversal y dos volutas planas, como el facón de la foto
+      B.add(BOX(0.9, 7.2, 1.5), sv, [-17.6, yc, 0]);
+      [[1, 0.2], [-1, 0.2]].forEach(([sg]) => {
+        B.add(new THREE.TorusGeometry(1.5, 0.42, 7, 20, Math.PI * 1.6), sv, [-19.7, yc + sg * 2.6, 0], [0, 0, sg > 0 ? 2.3 : -2.3 - Math.PI * 1.6 + Math.PI * 0.6]);
+        B.add(SPH(0.55, 8, 6), sv, [-19.2, yc + sg * 3.2, 0]);
+      });
+      B.add(new THREE.ConeGeometry(1.1, 4.2, 8), sv, [-21.2, yc, 0], [0, 0, Math.PI / 2], [1, 1, 0.45]);
+      B.add(SPH(0.7, 8, 6), gold, [-17.6, yc + 3.7, 0]); B.add(SPH(0.7, 8, 6), gold, [-17.6, yc - 3.7, 0]);
+      // empuñadura (cabo) de plata repujada con rombos y pomo redondo
+      B.add(lathe([[0, 0], [1.3, 0.2], [1.25, 1.5], [1.1, 4.5], [1.3, 8], [1.4, 11.5], [1.05, 13.4], [0, 13.6]], 20), eng, [5.4, yc, 0], [0, 0, -Math.PI / 2]);
+      [8.4, 12.4].forEach((dx) => { B.add(BOX(1.3, 1.3, 0.35), gold, [dx, yc + 1.35, 0], [0, 0, Math.PI / 4]); B.add(BOX(1.3, 1.3, 0.35), gold, [dx, yc - 1.35, 0], [0, 0, Math.PI / 4]); });
+      [6.4, 10.4, 14.4].forEach((dx) => B.add(new THREE.TorusGeometry(1.25, 0.14, 6, 18), gold, [dx, yc, 0], [0, Math.PI / 2, 0]));
+      B.add(SPH(1.6, 14, 10), eng, [19.9, yc, 0], [0, 0, 0], [0.75, 1, 1]); B.add(SPH(0.5, 8, 6), gold, [21.2, yc, 0]);
       // botella verde detrás (etiqueta clara)
       B.add(lathe([[0, 0], [1.9, 0], [2.0, 6], [1.2, 9], [0.7, 10], [0.75, 12.5], [0, 12.5]], 14), MM(0x1c3a1e, 0.25, 0.1), [-9.5, 1.6, -3.3]);
       B.add(CYL(2.02, 2.02, 3.4, 14), MM(0xe6e0c8, 0.7), [-9.5, 5.4, -3.3]);
@@ -4169,8 +4182,8 @@ const PHOTO_DATA = {
       B.add(BOX(fw, h - 2 * fw, d), fm, [-w / 2 + fw / 2, 0, 0]); B.add(BOX(fw, h - 2 * fw, d), fm, [w / 2 - fw / 2, 0, 0]);
       B.add(BOX(iw, ih, 0.3), MM(0x2a2622, 0.8), [0, 0, -d / 2 + 0.2]);
       let pw = iw, ph = ih;
-      if (matW > 0) { B.add(new THREE.PlaneGeometry(iw, ih), MM(matCol, 0.85), [0, 0, -d / 2 + 0.45]); pw = iw - 2 * matW; ph = ih - 2 * matW; }
-      B.add(new THREE.PlaneGeometry(pw, ph), pm(key), [0, 0, -d / 2 + 0.6]);
+      if (matW > 0) { B.add(new THREE.PlaneGeometry(iw, ih), MM(matCol, 0.85), [0, 0, d / 2 - 0.34]); pw = iw - 2 * matW; ph = ih - 2 * matW; }
+      B.add(new THREE.PlaneGeometry(pw, ph), pm(key), [0, 0, d / 2 - 0.24]);
       B.add(new THREE.PlaneGeometry(iw, ih), GLASS(0xeaf2f4, 0.07), [0, 0, d / 2 - 0.08]);
     };
     const archShape = (w, h, rise) => { const s = new THREE.Shape(); s.moveTo(-w / 2, -h / 2); s.lineTo(w / 2, -h / 2); s.lineTo(w / 2, h / 2 - rise); s.quadraticCurveTo(0, h / 2 + rise, -w / 2, h / 2 - rise); s.closePath(); return s; };
@@ -4181,7 +4194,7 @@ const PHOTO_DATA = {
       const iw = w - 2 * fw, ih = h - 2 * fw;
       const uvg = (sw, sh2) => { const g = new THREE.ShapeGeometry(archShape(sw, sh2, rise * 0.85), 12); const p = g.attributes.position, u = g.attributes.uv; for (let i = 0; i < p.count; i++) u.setXY(i, p.getX(i) / sw + 0.5, p.getY(i) / sh2 + 0.5); return g; };
       B.add(uvg(iw, ih), MM(0x2a2622, 0.8), [0, 0, -d / 2 + 0.2]);
-      B.add(uvg(iw - 2 * matW, ih - 2 * matW), pm(key), [0, 0, -d / 2 + 0.6]);
+      B.add(uvg(iw - 2 * matW, ih - 2 * matW), pm(key), [0, 0, d / 2 - 0.24]);
       B.add(uvg(iw, ih), GLASS(0xeaf2f4, 0.07), [0, 0, d / 2 - 0.08]);
     };
     const stand = (w, h, d) => B.add(BOX(w * 0.12, h * 0.8, 0.4), MM(0x2a1a10, 0.7), [0, -h * 0.08, -d / 2 - 0.163 * h - 0.5], [0.42, 0, 0]);
@@ -4633,7 +4646,7 @@ const PHOTO_DATA = {
           const bTex = new THREE.CanvasTexture(bt); bTex.wrapS = bTex.wrapT = THREE.RepeatWrapping;
           const blind = new THREE.Mesh(new THREE.BoxGeometry(0.6, 1, wz1 - wz0 - 2), new THREE.MeshStandardMaterial({ map: bTex, roughness: 0.95 }));
           blind.position.set(4.6, 200, (wz0 + wz1) / 2); blind.visible = false; envGroup.add(blind);
-          const BTOP = 203.4, BFULL = 113;
+          const BTOP = 217.3, BFULL = 112.5;
           poms.forEach((pm) => { if (pm.position.z > 200) { pm.position.x = 5.2; pm.userData.py0 = 203.0; pm.position.y = 203.0; } });
           // --- hoja de ventana corredera ---
           let sdz = 0;
@@ -4657,11 +4670,11 @@ const PHOTO_DATA = {
               t.scale.set(2.9 * tv + 0.01, 2.9 * tv + 0.01, Math.max(0.01, (Lc / 2) * 0.55)); t.position.set(CX, 92, zc);
             });
             // estor
-            const bh = 0.6 + (BFULL - 0.6) * e;
+            const bh = (BTOP - 203.0) + BFULL * e;
             { __folds.forEach((f, i) => { const sf = Math.max(0, Math.min(1, 1 - (e - i * 0.13) / 0.42)), ss = sf * sf * (3 - 2 * sf); f.visible = ss > 0.02; f.scale.set(1.25 * ss, 1, ss); f.position.y = f.userData.y0 - (1 - ss) * 1.4; });
               const g = Math.max(0, Math.min(1, 1 - e / 0.9)), A = Math.round(0.14 * g * g * (3 - 2 * g) * 40) / 40; if (A !== lastA) { lastA = A; drawB(A); bTex.needsUpdate = true; } }
-            blind.visible = e > 0.004; blind.scale.y = bh; blind.position.y = BTOP - bh / 2; blind.material.map.repeat.set(1, bh / 32);
-            poms.forEach((pm) => { if (pm.userData.py0) pm.position.y = pm.userData.py0 - (bh - 0.6); });
+            blind.visible = true; blind.scale.y = bh; blind.position.y = BTOP - bh / 2; blind.material.map.repeat.set(1, bh / 32);
+            poms.forEach((pm) => { if (pm.userData.py0) pm.position.y = pm.userData.py0 - BFULL * e; });
             winShutter(0.6 + (WIN_FULL - 0.6) * e); doorShutter(0.6 + (DOOR_FULL - 0.6) * e);
             
             // ventana corredera
@@ -4688,7 +4701,7 @@ const PHOTO_DATA = {
             if (window.__projScreen) window.__projScreen.set(cur);
             if (tvActive) {
               if (isPlaying) tvActive = false;
-              else { progress = 100 * cur; timeSlider.value = progress; progressBadge.textContent = `${progress.toFixed(1)}%`; }
+              else { progress = 100 * Math.pow(Math.max(0, cur), 0.66); timeSlider.value = progress; progressBadge.textContent = `${progress.toFixed(1)}%`; }
             }
             if (u < 1) raf = requestAnimationFrame(step);
             else if (tvActive && tgt === 0 && savedParams) { Object.assign(params, savedParams); savedParams = null; if (savedMode) { poseMode = savedMode; savedMode = null; } setInputs(); computeTrajectoryStressEnvelope(); update3DTrajectoryCurve(); }
