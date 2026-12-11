@@ -4499,7 +4499,7 @@ const PHOTO_DATA = {
             return true;
           };
           chk.onchange = () => {
-            const on = chk.checked;
+            const on = chk.checked; if (window.__PR) window.__PR.cineOn = on;
             tvActive = false;
             if (on) { try { tvActive = tvPrepare(); } catch (err) { console.warn('modo cine: TV', err); tvActive = false; } } else tvActive = !!savedParams;
             from = cur; tgt = on ? 1 : 0; t0 = performance.now();
@@ -5690,8 +5690,8 @@ const PHOTO_DATA = {
         const leafW = 76;
         const leafTravel = 72;
         const blendDoor = 1 - Math.exp(-10 * dt);
-        door1OpenAmt += (state.targetDoor1 - door1OpenAmt) * blendDoor;
-        door2OpenAmt += (state.targetDoor2 - door2OpenAmt) * blendDoor;
+        door1OpenAmt += ((window.__PR && window.__PR.cineOn ? 0 : state.targetDoor1) - door1OpenAmt) * blendDoor;
+        door2OpenAmt += ((window.__PR && window.__PR.cineOn ? 0 : state.targetDoor2) - door2OpenAmt) * blendDoor;
 
         if (slidingDoorLeaf1) {
           slidingDoorLeaf1.position.z = hw.wallD + leafW / 2 + door1OpenAmt * leafTravel * (1 - ((window.__PR && window.__PR.cine) || 0));
