@@ -3115,8 +3115,6 @@
             const pl = new THREE.Mesh(new THREE.PlaneGeometry(w, h), paintingMat1(kind)); pl.position.z = 0.85; g.add(pl);
             g.position.set(lx[0], y + (h + 2.6) / 2, lx[1]); g.rotation.set(-0.12, ry, 0); cg2.add(g);
           };
-          photo('bw', 16, 20, [cx0 + 11, 12], 179.5, th - Math.PI / 2 + 0.0, null);
-          photo('portrait', 18, 14, [cx0 + 8, 9], 129.5, th - Math.PI / 2, null);
           envGroup.add(cg2);
         })();
         // MOLDURAS, ARCOS Y PANELES ALZADOS DEL MUEBLE (coordenadas finales, frente del mueble en z=29)
@@ -4102,18 +4100,24 @@ const PHOTO_DATA = {
   });
   dagger(417, 78, 14, 0.95);
 
-  // -- D (esquina): marcos y letras K A
-  B.at(470, 180, 8, 0, 1, () => { B.at(0, 11, 0, 0, 1, () => frame(19, 23, 1.2, 0xc8590f, 0.5, 0, MM(0xffffff, 0.5, 0, { map: fakePhoto(['#cfcfcf', '#ffffff', '#555555', '#999999'], true) }), 0xf2e8d8, 1.6)); });
-  B.at(463.5, 130, 8, 0, 1, () => { B.at(0, 6, 0, 0, 1, () => frame(12, 11, 1.1, 0x7a6244, 0.6, 0, MM(0xffffff, 0.5, 0, { map: fakePhoto(['#d9c6a8', '#8a5a3a', '#e8d9c0', '#4a6a8a']) }), 0xe6dcc8, 1.6)); });
-  B.at(477.5, 130, 8, 0, 1, () => { B.at(0, 6.5, 0, 0, 1, () => frame(12, 13, 1.4, 0x1c1c1c, 0.4, 0, MM(0xffffff, 0.5, 0, { map: fakePhoto(['#6a8a4a', '#d9d9c8', '#4a7a9a', '#b0a070']) }), 0xdad6cc, 1.8)); });
+  // -- D (chaflán): marcos y letras K A, orientados hacia la diagonal y dentro de cada balda triangular
   (function () {
-    // letras K y A con relieve (blancas, con puntos luminosos)
-    const lm = MM(0xf4f4f0, 0.45), pt = MM(0xfff0c0, 0.3, 0, { emissive: 0xffd890, emissiveIntensity: 0.6 });
+    const X0 = 454, X1 = 485, DD = 29, LH = Math.hypot(X1 - X0, DD);
+    const nx = DD / LH, nz = (X1 - X0) / LH;            // normal saliente de la diagonal (hacia el salón)
+    const ry = Math.atan2(nx, nz);                       // orientación: el frente mira a la normal
+    const diag = (t, off, y, fn) => B.at(X1 - (X1 - X0) * t - nx * off, y, DD * t - nz * off, ry, 1, fn);
+    // marcos
+    diag(0.47, 5.6, 180, () => B.at(0, 11.7, 0, 0, 1, () => frame(19, 23, 1.2, 0xc8590f, 0.5, 0, MM(0xffffff, 0.5, 0, { map: fakePhoto(['#cfcfcf', '#ffffff', '#555555', '#999999'], true) }), 0xf2e8d8, 1.6)));
+    diag(0.31, 4.6, 130, () => B.at(0, 6, 0, 0, 1, () => frame(12, 11, 1.1, 0x7a6244, 0.6, 0, MM(0xffffff, 0.5, 0, { map: fakePhoto(['#d9c6a8', '#8a5a3a', '#e8d9c0', '#4a6a8a']) }), 0xe6dcc8, 1.6)));
+    diag(0.64, 4.2, 130, () => B.at(0, 6.7, 0, 0, 1, () => frame(12, 13, 1.4, 0x1c1c1c, 0.4, 0, MM(0xffffff, 0.5, 0, { map: fakePhoto(['#6a8a4a', '#d9d9c8', '#4a7a9a', '#b0a070']) }), 0xdad6cc, 1.8)));
+    // letras K y A con relieve biselado (marfil satinado) y pequeños puntos luminosos
+    const lm = MM(0xf1ece0, 0.38, 0.02), pt = MM(0xfff0c0, 0.3, 0, { emissive: 0xffd890, emissiveIntensity: 0.9 });
     const K = new THREE.Shape(); K.moveTo(0, 0); K.lineTo(2.6, 0); K.lineTo(2.6, 4.6); K.lineTo(6, 0); K.lineTo(9.2, 0); K.lineTo(4.6, 6); K.lineTo(8.8, 11); K.lineTo(5.6, 11); K.lineTo(2.6, 7.2); K.lineTo(2.6, 11); K.lineTo(0, 11); K.closePath();
     const A = new THREE.Shape(); A.moveTo(0, 0); A.lineTo(2.6, 0); A.lineTo(3.4, 2.6); A.lineTo(7.2, 2.6); A.lineTo(8, 0); A.lineTo(10.6, 0); A.lineTo(6.8, 11); A.lineTo(3.8, 11); A.closePath();
-    B.add(new THREE.ExtrudeGeometry(K, { depth: 2.6, bevelEnabled: false }), lm, [462, 78, 9], [0, 0, 0], 1.0);
-    B.add(new THREE.ExtrudeGeometry(A, { depth: 2.6, bevelEnabled: false }), lm, [473, 78, 9], [0, 0, 0], 1.0);
-    [[464, 8], [467, 4], [474, 3], [479, 3], [476.5, 9.5]].forEach(([x, y], i) => B.add(SPH(0.4, 6, 5), pt, [x, 78 + y, 11.6]));
+    const ex = { depth: 2.2, bevelEnabled: true, bevelThickness: 0.3, bevelSize: 0.28, bevelSegments: 2 };
+    const gK = new THREE.ExtrudeGeometry(K, ex), gA = new THREE.ExtrudeGeometry(A, ex);
+    diag(0.62, 4.4, 78, () => { B.add(gK, lm, [-4.6, 0.4, -1.1]); [[-3.4, 5.4], [-1.2, 9.4], [1.8, 2.2], [3.6, 9.4]].forEach(([x, y]) => B.add(SPH(0.4, 6, 5), pt, [x, 0.4 + y, 1.6])); });
+    diag(0.30, 4.4, 78, () => { B.add(gA, lm, [-5.3, 0.4, -1.1]); [[-3.2, 1.6], [-0.9, 8.4], [0, 4.6], [3.4, 1.6]].forEach(([x, y]) => B.add(SPH(0.4, 6, 5), pt, [x, 0.4 + y, 1.6])); });
   })();
 
   // ============================== CONSOLA BLANCA ==============================
@@ -4376,6 +4380,45 @@ const PHOTO_DATA = {
   const list = [];
   envGroup.traverse((o) => { if (o.isMesh && o.geometry.type === 'CylinderGeometry' && Math.abs(o.geometry.parameters.height - 218) < 1) list.push(o); });
   list.forEach((o) => { o.scale.y = 212 / 218; o.position.y -= 3; });
+})();
+// Ventana al balcón: cabezal (pliegues) y pompones ajustados al ancho del hueco (no llegan a la puerta-ventana)
+(function () {
+  const C = 324, k = 193 / 212;
+  envGroup.traverse((o) => {
+    if (!o.isMesh) return;
+    const gp = o.geometry.parameters || {};
+    if (o.geometry.type === 'BoxGeometry' && Math.abs(gp.height - 4.2) < 0.01) { o.scale.z = k; }
+    if (o.geometry.type === 'SphereGeometry' && Math.abs(gp.radius - 0.85) < 0.01) { o.position.z = C + (o.position.z - C) * k; }
+  });
+})();
+// Cortina exterior de la puerta-ventana (lado balcón): barra, anillas y dos paños recogidos hasta el suelo, separados del cristal
+(function () {
+  const X = -17, Z0 = 14, Z1 = 192, TOP = 226, FOLDS = 9, AMP = 2.8;
+  const g = new THREE.Group();
+  const lin = new THREE.MeshStandardMaterial({ color: 0xd9d0bd, roughness: 0.95, side: THREE.DoubleSide });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x2b2118, roughness: 0.45, metalness: 0.5 });
+  const brass = new THREE.MeshStandardMaterial({ color: 0xb8924a, roughness: 0.35, metalness: 0.8 });
+  const rope = new THREE.MeshStandardMaterial({ color: 0xc3b08a, roughness: 0.8 });
+  // barra
+  const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, Z1 - Z0, 14), dark); rod.rotation.x = Math.PI / 2; rod.position.set(X, TOP + 1.5, (Z0 + Z1) / 2); g.add(rod);
+  [Z0 - 1.5, Z1 + 1.5].forEach((z) => { const f = new THREE.Mesh(new THREE.SphereGeometry(2, 12, 10), brass); f.position.set(X, TOP + 1.5, z); g.add(f); });
+  [Z0 + 12, (Z0 + Z1) / 2, Z1 - 12].forEach((z) => { const br = new THREE.Mesh(new THREE.BoxGeometry(X < 0 ? 8.6 : 8.6, 1.4, 1.6), dark); br.position.set(X + 4.3, TOP + 1.5, z); g.add(br); });
+  // paños recogidos
+  const mkPanel = (zc, W) => {
+    const geo = new THREE.PlaneGeometry(1, TOP - 4, 90, 1); geo.rotateY(Math.PI / 2);
+    const pos = geo.attributes.position;
+    for (let i = 0; i < pos.count; i++) { const z = pos.getZ(i) + 0.5, y = pos.getY(i) / (TOP - 4) + 0.5; const sw = 1 + 0.28 * (1 - y) ; pos.setX(i, AMP * Math.sin(z * FOLDS * Math.PI * 2 + 0.5) * (0.6 + 0.4 * Math.sin(z * 3.3 + 1)) * sw); }
+    geo.computeVertexNormals();
+    const m = new THREE.Mesh(geo, lin); m.scale.set(1, 1, W); m.position.set(X, (TOP - 4) / 2 + 0, zc); m.castShadow = true; g.add(m);
+    // anillas
+    const n = Math.max(4, Math.round(W / 4.5));
+    for (let i = 0; i < n; i++) { const r = new THREE.Mesh(new THREE.TorusGeometry(1.5, 0.28, 6, 14), brass); r.position.set(X, TOP + 1.5, zc - W / 2 + (i + 0.5) * W / n); r.rotation.y = Math.PI / 2; g.add(r); }
+    // alzapaño
+    const t = new THREE.Mesh(new THREE.TorusGeometry(1, 0.3, 8, 24), rope); t.rotation.x = Math.PI / 2; t.scale.set(5.2, 5.2, Math.max(0.5, W * 0.5 * 0.45)); t.position.set(X, 100, zc); g.add(t);
+    const tas = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.6, 9, 8), rope); tas.position.set(X + 1.5, 94, zc + (zc < 100 ? W * 0.17 : -W * 0.17)); g.add(tas);
+  };
+  mkPanel(Z0 + 14, 26); mkPanel(Z1 - 14, 26);
+  envGroup.add(g);
 })();
         // MODO CINE: baja la pantalla, coloca la TV hacia los sofás, cierra puertas/ventanas con cortinas y baja la luz
         (() => {
