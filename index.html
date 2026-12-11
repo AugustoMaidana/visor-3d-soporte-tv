@@ -4371,11 +4371,11 @@ const PHOTO_DATA = {
     }
   } catch (e) {}
 })();
-// Cortinas de la puerta terraza: ambas (izq. y der.) con la misma altura, hasta cerca de la barra
+// Cortinas de la puerta terraza: ambas (izq. y der.) con la misma altura, hasta justo bajo la cenefa (no la tapan)
 (function () {
   const list = [];
   envGroup.traverse((o) => { if (o.isMesh && o.geometry.type === 'CylinderGeometry' && Math.abs(o.geometry.parameters.height - 218) < 1) list.push(o); });
-  list.forEach((o) => { o.scale.y = 230 / 218; o.position.y += 6; });
+  list.forEach((o) => { o.scale.y = 212 / 218; o.position.y -= 3; });
 })();
         // MODO CINE: baja la pantalla, coloca la TV hacia los sofás, cierra puertas/ventanas con cortinas y baja la luz
         (() => {
@@ -4399,7 +4399,7 @@ const PHOTO_DATA = {
           for (let i = 0; i < 128; i++) { const v = 0.78 + 0.22 * Math.abs(Math.sin(i / 128 * Math.PI * 9)); pg.fillStyle = `rgb(${Math.round(231 * v)},${Math.round(223 * v)},${Math.round(209 * v)})`; pg.fillRect(i, 0, 1, 64); }
           const pTex = new THREE.CanvasTexture(pt); pTex.wrapS = pTex.wrapT = THREE.RepeatWrapping; pTex.repeat.set(6, 1);
           const curtMat = new THREE.MeshStandardMaterial({ map: pTex, roughness: 0.9, side: THREE.DoubleSide });
-          const mkCurt = () => { const m = new THREE.Mesh(new THREE.BoxGeometry(3.2, 230, 1), curtMat); m.castShadow = true; m.visible = false; envGroup.add(m); return m; };
+          const mkCurt = () => { const m = new THREE.Mesh(new THREE.BoxGeometry(3.2, 212, 1), curtMat); m.castShadow = true; m.visible = false; envGroup.add(m); return m; };
           const cNear = mkCurt(), cFar = mkCurt();
           // --- estor de la ventana ---
           let wz0 = 0, wz1 = 0, wx = -1.4;
@@ -4424,8 +4424,8 @@ const PHOTO_DATA = {
             origCurt.forEach((o) => { o.visible = !showNew; });
             const L = 16 + (dMid - dz0 - 16) * e, LF = 26 + (dMid - dz0 - 26) * e;
             cNear.visible = cFar.visible = showNew;
-            cNear.scale.z = L; cNear.position.set(-1.6, 115, dz0 + L / 2);
-            cFar.scale.z = LF; cFar.position.set(-1.6, 115, dz1 - LF / 2);
+            cNear.scale.z = L; cNear.position.set(-1.6, 106, dz0 + L / 2);
+            cFar.scale.z = LF; cFar.position.set(-1.6, 106, dz1 - LF / 2);
             cNear.material.map.repeat.set(Math.max(1, L / 12), 1);
             // estor
             const bh = 12 + (BFULL - 12) * e;
