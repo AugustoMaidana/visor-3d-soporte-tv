@@ -4398,14 +4398,18 @@ const PHOTO_DATA = {
           const pt = document.createElement('canvas'); pt.width = 128; pt.height = 64; const pg = pt.getContext('2d');
           for (let i = 0; i < 128; i++) { const v = 0.78 + 0.22 * Math.abs(Math.sin(i / 128 * Math.PI * 9)); pg.fillStyle = `rgb(${Math.round(231 * v)},${Math.round(223 * v)},${Math.round(209 * v)})`; pg.fillRect(i, 0, 1, 64); }
           const pTex = new THREE.CanvasTexture(pt); pTex.wrapS = pTex.wrapT = THREE.RepeatWrapping; pTex.repeat.set(6, 1);
-          const curtMat = new THREE.MeshStandardMaterial({ map: pTex, roughness: 0.9, side: THREE.DoubleSide });
-          const mkCurt = () => { const m = new THREE.Mesh(new THREE.BoxGeometry(3.2, 212, 1), curtMat); m.castShadow = true; m.visible = false; envGroup.add(m); return m; };
-          const cNear = mkCurt(), cFar = mkCurt();
-          const flatMat = new THREE.MeshStandardMaterial({ color: 0xd9d1c2, roughness: 0.92, transparent: true });
-          curtMat.transparent = true;
-          const mkFlat = () => { const m = new THREE.Mesh(new THREE.BoxGeometry(3.0, 212, 1), flatMat); m.visible = false; envGroup.add(m); return m; };
-          const fNear = mkFlat(), fFar = mkFlat();
-          // --- estor de la ventana ---
+          // cortina plegada procedural: plano ondulado (N pliegues) cuya amplitud se anula al cerrarse (tela lisa)
+          const FOLDS = 8, CH = 212;
+          const mkCurtGeo = () => { const g = new THREE.PlaneGeometry(1, CH, 96, 1); g.rotateY(Math.PI / 2);   // plano YZ, z de -0.5..0.5
+            const pos = g.attributes.position; for (let i = 0; i < pos.count; i++) { const z = pos.getZ(i) + 0.5; pos.setX(i, 2.4 * Math.sin(z * FOLDS * Math.PI * 2 + 0.6) * (0.55 + 0.45 * Math.sin(z * 3.1))); }
+            g.computeVertexNormals(); return g; };
+          const curtMat = new THREE.MeshStandardMaterial({ color: 0xe9e1d2, roughness: 0.9, side: THREE.DoubleSide });
+          const tieMat = new THREE.MeshStandardMaterial({ color: 0xcfc2ac, roughness: 0.75 });
+          const mkCurt = () => { const m = new THREE.Mesh(mkCurtGeo(), curtMat); m.castShadow = true; m.position.y = CH / 2; envGroup.add(m); return m; };
+          const mkTie = () => { const m = new THREE.Mesh(new THREE.TorusGeometry(1, 0.14, 8, 28), tieMat); m.rotation.x = Math.PI / 2; envGroup.add(m); return m; };
+          const cNear = mkCurt(), cFar = mkCurt(), tNear = mkTie(), tFar = mkTie();
+          const fNear = { visible: false, scale: { z: 1 }, position: { set() {} } }, fFar = fNear;
+// --- estor de la ventana ---
           let wz0 = 0, wz1 = 0, wx = -1.4;
           if (poms.length) { const bb = new THREE.Box3(); poms.forEach((p) => bb.expandByObject(p)); wz0 = bb.min.z + 6.5; wz1 = bb.max.z - 6.5; wx = -3.0; }   // estor: solo el ancho del hueco de la ventana y pegado a la pared
           const bt = document.createElement('canvas'); bt.width = 32; bt.height = 128; const bg = bt.getContext('2d');
@@ -4423,19 +4427,17 @@ const PHOTO_DATA = {
           const roomLeafBase = rDoorLeaf.rotation.y, roomLeafEnd = Math.PI / 2;   // puerta del dormitorio: abierta -> cerrada
           const ropeBase = { x: ropeStop.position.x, ry: ropeStop.rotation.y };
           const apply = (e) => {
-            // cortinas
+            // cortinas: ambas identicas (haz plegado de ancho W al abrir) y estiradas hasta el centro al cerrar
             const showNew = e > 0.004;
-            origCurt.forEach((o) => { o.visible = !showNew; });
-            const L = 16 + (dMid - dz0 - 16) * e, LF = 26 + (dMid - dz0 - 26) * e;
-            cNear.visible = cFar.visible = showNew;
-            cNear.scale.z = L; cNear.position.set(-1.6, 106, dz0 + L / 2);
-            cFar.scale.z = LF; cFar.position.set(-1.6, 106, dz1 - LF / 2);
-            cNear.material.map.repeat.set(Math.max(1, L / 12), 1);
-            const smq = Math.min(1, Math.max(0, (e - 0.55) / 0.4)), sf = smq * smq * (3 - 2 * smq);   // al cerrar, los pliegues se estiran hasta quedar lisa
-            curtMat.opacity = 1 - sf; flatMat.opacity = sf;
-            fNear.visible = fFar.visible = showNew && sf > 0.001; cNear.visible = cFar.visible = showNew && sf < 0.999;
-            fNear.scale.z = L; fNear.position.set(-1.6, 106, dz0 + L / 2);
-            fFar.scale.z = LF; fFar.position.set(-1.6, 106, dz1 - LF / 2);
+            origCurt.forEach((o) => { o.visible = false; });
+            const W = 22, Lc = W + (dMid - dz0 - W) * e;
+            const amp = Math.max(0, 1 - Math.min(1, Math.max(0, (e - 0.35) / 0.55)) ** 1.4);   // pliegues -> lisa
+            const ap = 0.25 + 0.75 * amp;
+            [[cNear, tNear, dz0 + Lc / 2], [cFar, tFar, dz1 - Lc / 2]].forEach(([c, t, zc]) => {
+              c.scale.set(ap, 1, Lc); c.position.set(-1.6, CH / 2, zc);
+              const tv = Math.max(0, 1 - e * 6); t.visible = tv > 0.02;
+              t.scale.set(2.9 * tv + 0.01, 2.9 * tv + 0.01, Math.max(0.01, (Lc / 2) * 0.55)); t.position.set(-1.6, 92, zc);
+            });
             // estor
             const bh = 12 + (BFULL - 12) * e;
             blind.visible = showNew; blind.scale.y = bh; blind.position.y = BTOP - bh / 2;
@@ -5997,9 +5999,9 @@ const PHOTO_DATA = {
           const doorNote =
             state.targetDoor2 > 0
               ? ' · Puerta terraza: HOJA 2 (exterior) ABIERTA'
-              : state.targetDoor1 > 0
+              : (state.targetDoor1 > 0 || !(window.__PR && window.__PR.cine > 0.5))
               ? ' · Puerta terraza: HOJA 1 (cercana) ABIERTA'
-              : ' · Puerta terraza CERRADA';
+              : ' · Puerta terraza CERRADA (modo cine)';
           anchorTxt = `Anclaje P0: Pared Izquierda · ${params.y0.toFixed(1)} cm del fondo · ${dFront.toFixed(1)} cm al borde · Z=${params.zVesa.toFixed(1)} cm${doorNote}`;
         }
         document.getElementById('hudAnchorRef').textContent = anchorTxt;
