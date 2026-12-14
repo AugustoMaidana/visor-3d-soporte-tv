@@ -191,7 +191,7 @@
           </div>
           <div id="hudAnchorRef" class="text-amber-300 font-semibold">Anclaje P0: Pared Izq. · 13.5 cm del fondo · 15.5 cm al borde · Z=98.0 cm</div>
           <div id="hudCoords" class="text-slate-200">P3: (48.5; 20.5; 98.0) cm · Giro θ: 0.0°</div>
-          <div id="hudArms" class="text-slate-300">L1=36.70 · L2=34.00 · L3=23.60 cm (α: 16.0°)</div>
+          <div id="hudArms" class="text-slate-300">L1=36.50 · L2=33.50 · L3=23.50 cm (α: 16.0°)</div>
           <div id="hudClearances" class="text-emerald-400">Holguras — Braz/TV: +5.0 | Fondo: +4.8 | Par: +2.5 | Mue: +0.7</div>
           <div id="hudForces" class="text-amber-300">M_flex: 41.8 N·m | M_lat: 5.4 N·m | N_top: 70.1 N (7.1 kgf) | V_bolt: 24.2 N | FS: 16.8x</div>
         </div>
@@ -381,9 +381,9 @@
             <button type="button" id="presetMountGrifema" class="mount-preset-btn py-1.5 px-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-semibold text-[11px] transition">GRIFEMA 42cm</button>
           </div>
           <div class="grid grid-cols-3 gap-1.5">
-            <div><span class="text-[10px] text-slate-400">L1 (cm)</span><input id="hwL1" type="number" step="0.5" min="15" max="60" value="36.7" class="w-full mt-0.5 bg-slate-900 border border-slate-700 rounded px-1.5 py-1 font-mono-tech text-sky-300" /></div>
-            <div><span class="text-[10px] text-slate-400">L2 (cm)</span><input id="hwL2" type="number" step="0.5" min="12" max="60" value="34.0" class="w-full mt-0.5 bg-slate-900 border border-slate-700 rounded px-1.5 py-1 font-mono-tech text-teal-300" /></div>
-            <div><span id="lblHwL3" class="text-[10px] text-slate-400">L3 (cm)</span><input id="hwL3" type="number" step="0.5" min="0" max="45" value="23.6" class="w-full mt-0.5 bg-slate-900 border border-slate-700 rounded px-1.5 py-1 font-mono-tech text-orange-300" /></div>
+            <div><span class="text-[10px] text-slate-400">L1 (cm)</span><input id="hwL1" type="number" step="0.5" min="15" max="60" value="36.5" class="w-full mt-0.5 bg-slate-900 border border-slate-700 rounded px-1.5 py-1 font-mono-tech text-sky-300" /></div>
+            <div><span class="text-[10px] text-slate-400">L2 (cm)</span><input id="hwL2" type="number" step="0.5" min="12" max="60" value="33.5" class="w-full mt-0.5 bg-slate-900 border border-slate-700 rounded px-1.5 py-1 font-mono-tech text-teal-300" /></div>
+            <div><span id="lblHwL3" class="text-[10px] text-slate-400">L3 (cm)</span><input id="hwL3" type="number" step="0.5" min="0" max="45" value="23.5" class="w-full mt-0.5 bg-slate-900 border border-slate-700 rounded px-1.5 py-1 font-mono-tech text-orange-300" /></div>
           </div>
           <div class="grid grid-cols-2 gap-1.5">
             <div><span class="text-[10px] text-slate-400">Pivote P0 (cm)</span><input id="hwP0X" type="number" step="0.2" min="1.5" max="8" value="2.2" class="w-full mt-0.5 bg-slate-900 border border-slate-700 rounded px-1.5 py-1 font-mono-tech text-slate-200" /></div>
@@ -603,6 +603,27 @@
           </div>
           <canvas id="diagramCanvas" class="w-full h-24 rounded bg-slate-900"></canvas>
         </div>
+        <!-- 5. Motorización: ángulos relativos y par por articulación -->
+        <div id="motorPanel" class="bg-slate-950 border border-slate-800 rounded-xl p-2 flex flex-col gap-1.5">
+          <div class="flex justify-between text-[10px] font-mono-tech">
+            <span class="text-slate-400 font-bold">5. Motorización · ángulos relativos (θ) y par por articulación</span>
+            <button id="motCsv" type="button" class="px-1.5 rounded bg-slate-800 text-sky-300 hover:bg-slate-700">CSV</button>
+          </div>
+          <div class="grid grid-cols-4 gap-1 text-[10px] font-mono-tech text-slate-300 items-center">
+            <label>μ <input id="motMu" type="number" step="0.01" class="w-12 bg-slate-900 border border-slate-700 rounded px-1"></label>
+            <label>δ eje ° <input id="motTilt" type="number" step="0.1" class="w-12 bg-slate-900 border border-slate-700 rounded px-1"></label>
+            <label>T cine s <input id="motDur" type="number" step="1" class="w-12 bg-slate-900 border border-slate-700 rounded px-1"></label>
+            <label class="flex items-center gap-1"><input id="motCouple" type="checkbox"> biela P0↔P1</label>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-[9.5px] font-mono-tech text-slate-200">
+              <thead class="text-slate-400"><tr><th class="text-left">Art.</th><th class="text-right">θ act.</th><th class="text-right">θ rango</th><th class="text-right">τ act.</th><th class="text-right">τ fric.</th><th class="text-right">τ incl.</th><th class="text-right">τ inerc.</th><th class="text-right">τ pico</th><th class="text-right">rpm</th><th class="text-right">margen</th></tr></thead>
+              <tbody id="motorRows"></tbody>
+            </table>
+          </div>
+          <div id="motorNote" class="text-[9.5px] text-slate-500 font-mono-tech"></div>
+        </div>
+
       </div>
 
     </aside>
@@ -630,12 +651,12 @@
           name: 'XINLEI MAP3L · 3 Tramos · Máx 45 kg',
           shortLabel: 'XINLEI MAP3L (1021 mm)',
           numArms: 3,
-          L1: 36.7,
-          L2: 34.0,
-          L3: 23.6,
+          L1: 36.5,
+          L2: 33.5,
+          L3: 23.5,
           p0X: 2.2,
           barSepZ: 12.4,
-          armMass: 3.8,
+          armMass: 3.29,
           minVesaW: 75,
           maxVesaW: 400,
           specs: 'Ext: 65–1021 mm | Tilt: +3° / -12° | VESA: 75×75..400×400 mm (incl. 100×200 directo)',
@@ -674,9 +695,9 @@
         mountKey: 'xinlei',
         numArms: 3,
         mountWall: 'left',
-        L1: 36.7,
-        L2: 34.0,
-        L3: 23.6,
+        L1: 36.5,
+        L2: 33.5,
+        L3: 23.5,
         p0X: 2.2,
         barSepZ: 12.4,
         x0Back: 48.5,
@@ -706,7 +727,7 @@
       let params = { ...DEFAULT_PARAMS };
 
       let stressCfg = {
-        armMass: 3.8,
+        armMass: 3.29,
         boltAs: 36.6,
         boltSpanZ: 29.5,
         boltSpanY: 5.0,
@@ -6338,8 +6359,102 @@ const PHOTO_DATA = {
             lastDiagramHash = dHash;
             drawMomentDiagram(m.M_flex, m.Rz);
           }
+          try { window.__motorBind(); updateMotorPanel(state); } catch (e) { console.warn('motor', e); }
         }
       }
+
+      // =========================================================================
+      // MOTORIZACIÓN: ángulos relativos θ0..θ3 y par necesario en cada articulación (P0..P3)
+      // =========================================================================
+      const MOT = {
+        mu: 0.12, muStatic: 1.3, tiltDeg: 0.5, dur: 14, couple: true,
+        s: [8, 6, 5, 4],            // separación entre apoyos (casquillos/cojinetes) de cada eje, cm
+        R: [15, 15, 10, 4.8],       // radio del eje, mm (Ø30, Ø30, Ø20, perno Ø9,6)
+        ri: [4.8, 4.8, 4.8, 3],     // radio interior de la arandela de empuje, mm
+        cap: [17.7, 0, 0, 1.0],     // par disponible en la articulación, N·m (P0: 180 kg·cm; P3: supuesto)
+        rpm: [4, 0, 0, 15],         // velocidad disponible en la articulación, rpm
+      };
+      let motCache = { key: '', rows: null, sweep: null };
+      const motDeg = (a) => (a * 180) / Math.PI;
+      const motWrap = (d) => { while (d > 180) d -= 360; while (d < -180) d += 360; return d; };
+      function motJoints(st) {
+        const g = 9.80665, P = [st.P0, st.P1, st.P2, st.P3];
+        const lens = [0, 1, 2].map((i) => Math.hypot(P[i + 1].x - P[i].x, P[i + 1].y - P[i].y));
+        const Ls = lens[0] + lens[1] + lens[2] || 1;
+        const mb = lens.map((l) => (stressCfg.armMass * l) / Ls);
+        const th = degToRad(st.pose.theta), uw = { x: Math.cos(th), y: -Math.sin(th) }, ud = { x: Math.sin(th), y: Math.cos(th) };
+        const tilt = degToRad(st.pose.tilt || 0);
+        const sh = hw.tvD * 0.45 * Math.cos(tilt) + (hw.vesaOffZ + hw.tvH * 0.35) * Math.sin(-tilt);
+        const items = [0, 1, 2].map((i) => ({ m: mb[i], x: (P[i].x + P[i + 1].x) / 2, y: (P[i].y + P[i + 1].y) / 2, k: i, L: lens[i] }));
+        items.push({ m: hw.tvMass, x: P[3].x + sh * ud.x, y: P[3].y + sh * ud.y, k: 3, L: 0 });
+        const wallN = hw.mountWall === 'right' ? { x: -1, y: 0 } : hw.mountWall === 'back' ? { x: 0, y: 1 } : { x: 1, y: 0 };
+        const phi = lens.map((_, i) => Math.atan2(P[i + 1].y - P[i].y, P[i + 1].x - P[i].x));
+        const ang = [motDeg(phi[0] - Math.atan2(wallN.y, wallN.x)), motDeg(phi[1] - phi[0]), motDeg(phi[2] - phi[1]), st.pose.alpha - 90].map(motWrap);
+        const delta = degToRad(MOT.tiltDeg);
+        const out = [];
+        for (let i = 0; i < 4; i++) {
+          const dn = items.filter((it) => it.k >= i);
+          const M = dn.reduce((a, it) => a + it.m, 0);
+          const vx = dn.reduce((a, it) => a + it.m * (it.x - P[i].x), 0), vy = dn.reduce((a, it) => a + it.m * (it.y - P[i].y), 0);
+          const rho = Math.hypot(vx, vy) / M / 100;                       // m, distancia del CG aguas abajo al eje
+          const N = M * g, Mv = Math.hypot(vx, vy) * g / 100;              // N, N·m (momento de vuelco sobre el eje)
+          const I = dn.reduce((a, it) => a + it.m * (Math.pow(Math.hypot(it.x - P[i].x, it.y - P[i].y) / 100, 2) + Math.pow(it.L / 100, 2) / 12), 0);
+          const ro = MOT.R[i] / 1000, ri = MOT.ri[i] / 1000, rax = (2 / 3) * (Math.pow(ro, 3) - Math.pow(ri, 3)) / (Math.pow(ro, 2) - Math.pow(ri, 2));
+          const Frad = Mv / (MOT.s[i] / 100);
+          out.push({ ang: ang[i], N, Mv, I, rho, tauF: MOT.mu * (N * rax + Frad * ro), tauT: N * rho * Math.sin(delta), Frad });
+        }
+        return out;
+      }
+      function motSweep() {
+        const key = JSON.stringify([params.xFinal, params.yFinal, params.thetaFinal, params.alphaFinal, params.yExit, params.tilt, poseMode, hw.tvMass, hw.tvD, hw.tvH, hw.mountKey, stressCfg.armMass, MOT]);
+        if (motCache.key === key) return motCache;
+        const N = 50, samples = [];
+        for (let i = 0; i <= N; i++) { const st = solveKinematics(getPoseAtT(i / N), { allowAutoPivotAlpha: true }); samples.push({ t: i / N, j: motJoints(st) }); }
+        for (let i = 0; i < 4; i++) for (let k = 1; k < samples.length; k++) { const a = samples[k].j[i], b = samples[k - 1].j[i]; while (a.ang - b.ang > 180) a.ang -= 360; while (a.ang - b.ang < -180) a.ang += 360; }
+        const T = MOT.dur, rows = [];
+        for (let i = 0; i < 4; i++) {
+          const angs = samples.map((s) => s.j[i].ang), mn = Math.min.apply(null, angs), mx = Math.max.apply(null, angs), range = mx - mn;
+          const alphaPk = (12 * degToRad(range)) / (T * T), wPk = (3 * range) / T;       // perfil cúbico del modo cine
+          let maxReq = 0, maxF = 0, maxT = 0, maxI = 0, maxMv = 0, maxFrad = 0;
+          samples.forEach((s) => { const j = s.j[i], tf = MOT.muStatic * j.tauF, ti = j.I * alphaPk; maxReq = Math.max(maxReq, tf + j.tauT + ti); maxF = Math.max(maxF, tf); maxT = Math.max(maxT, j.tauT); maxI = Math.max(maxI, ti); maxMv = Math.max(maxMv, j.Mv); maxFrad = Math.max(maxFrad, j.Frad); });
+          rows.push({ mn, mx, range, wRpm: wPk / 6, maxReq, maxF, maxT, maxI, maxMv, maxFrad });
+        }
+        motCache = { key, rows, sweep: samples };
+        return motCache;
+      }
+      function updateMotorPanel(state) {
+        const host = document.getElementById('motorPanel');
+        if (!host || !state) return;
+        const cur = motJoints(state), sw = motSweep(), rows = sw.rows;
+        const fmt = (v, d = 1) => v.toFixed(d).replace('.', ',');
+        const names = ['P0 pared–L1', 'P1 L1–L2', 'P2 L2–L3', 'P3 L3–TV'];
+        let html = '';
+        for (let i = 0; i < 4; i++) {
+          const r = rows[i];
+          let req = r.maxReq, label = 'propio';
+          if (i === 0 && MOT.couple) { req = rows[0].maxReq + rows[1].maxReq; label = 'P0+P1 (biela)'; }
+          const cap = i === 1 && MOT.couple ? 0 : MOT.cap[i];
+          const mot = (i === 1 && MOT.couple) ? 'vía biela (motor P0)' : (MOT.cap[i] > 0 ? `${fmt(MOT.cap[i])} N·m` : 'sin motor');
+          const marg = cap > 0 ? cap / Math.max(req, 1e-6) : null;
+          const rpmOk = MOT.rpm[i] > 0 ? (r.wRpm <= MOT.rpm[i]) : null;
+          const cls = marg === null ? 'text-slate-400' : marg < 2 ? 'text-rose-300' : marg < 4 ? 'text-amber-300' : 'text-emerald-300';
+          html += `<tr class="border-t border-slate-800"><td class="py-0.5 pr-1 text-sky-300 font-bold">${names[i]}</td><td class="text-right">${fmt(cur[i].ang)}°</td><td class="text-right">${fmt(r.mn, 0)}…${fmt(r.mx, 0)}°</td>` +
+            `<td class="text-right">${fmt(cur[i].tauF * MOT.muStatic + cur[i].tauT, 2)}</td><td class="text-right text-amber-200">${fmt(r.maxF, 2)}</td><td class="text-right">${fmt(r.maxT, 2)}</td><td class="text-right">${fmt(r.maxI, 3)}</td>` +
+            `<td class="text-right font-bold">${fmt(req, 2)}</td><td class="text-right ${rpmOk === false ? 'text-rose-300' : ''}">${fmt(r.wRpm, 2)}</td><td class="text-right ${cls}">${marg === null ? mot : fmt(marg, 1) + '×'}</td></tr>`;
+        }
+        document.getElementById('motorRows').innerHTML = html;
+        document.getElementById('motorNote').textContent = `Par pico = μ_est·fricción + inclinación de eje (δ=${fmt(MOT.tiltDeg)}°) + inercia (T=${MOT.dur} s). Ejes verticales; M de vuelco máx.: ` + rows.map((r, i) => `P${i} ${fmt(r.maxMv, 1)} N·m`).join(' · ');
+      }
+      window.__motorCSV = () => {
+        const sw = motSweep(); let csv = 't;th0;th1;th2;th3;tau0;tau1;tau2;tau3 (N·m, estatico)\n';
+        sw.sweep.forEach((s) => { csv += [s.t.toFixed(3)].concat(s.j.map((j) => j.ang.toFixed(2)), s.j.map((j) => (MOT.muStatic * j.tauF + j.tauT).toFixed(3))).join(';') + '\n'; });
+        const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = 'motorizacion_angulos_pares.csv'; a.click();
+      };
+      window.__motorBind = () => {
+        [['motMu', 'mu'], ['motTilt', 'tiltDeg'], ['motDur', 'dur']].forEach(([id, k]) => { const el = document.getElementById(id); if (el && !el.__b) { el.__b = 1; el.value = MOT[k]; el.addEventListener('input', () => { const v = parseFloat(el.value); if (v > 0) { MOT[k] = v; if (lastComputedState) updateMotorPanel(lastComputedState); } }); } });
+        const c = document.getElementById('motCouple'); if (c && !c.__b) { c.__b = 1; c.checked = MOT.couple; c.addEventListener('change', () => { MOT.couple = c.checked; if (lastComputedState) updateMotorPanel(lastComputedState); }); }
+        const b = document.getElementById('motCsv'); if (b && !b.__b) { b.__b = 1; b.addEventListener('click', window.__motorCSV); }
+      };
 
       function drawMomentDiagram(mMax, rzTotal) {
         const c = document.getElementById('diagramCanvas');
