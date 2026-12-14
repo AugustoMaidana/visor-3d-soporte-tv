@@ -615,9 +615,14 @@
             <label>T cine s <input id="motDur" type="number" step="1" class="w-12 bg-slate-900 border border-slate-700 rounded px-1"></label>
             <label class="flex items-center gap-1"><input id="motCouple" type="checkbox"> biela P0↔P1</label>
           </div>
+          <div class="grid grid-cols-3 gap-1 text-[10px] font-mono-tech text-slate-300 items-center">
+            <label>Motor P0 N·m <input id="motCap0" type="number" step="0.5" class="w-12 bg-slate-900 border border-slate-700 rounded px-1"></label>
+            <label>Motor P2 N·m <input id="motCap2" type="number" step="0.1" class="w-12 bg-slate-900 border border-slate-700 rounded px-1"></label>
+            <label>Motor P3 N·m <input id="motCap3" type="number" step="0.1" class="w-12 bg-slate-900 border border-slate-700 rounded px-1"></label>
+          </div>
           <div class="overflow-x-auto">
             <table class="w-full text-[9.5px] font-mono-tech text-slate-200">
-              <thead class="text-slate-400"><tr><th class="text-left">Art.</th><th class="text-right">θ act.</th><th class="text-right">θ rango</th><th class="text-right">τ act.</th><th class="text-right">τ fric.</th><th class="text-right">τ incl.</th><th class="text-right">τ inerc.</th><th class="text-right">τ pico</th><th class="text-right">rpm</th><th class="text-right">margen</th></tr></thead>
+              <thead class="text-slate-400"><tr><th class="text-left">Art.</th><th class="text-right">θ act.</th><th class="text-right">θ rango</th><th class="text-right">τ act.</th><th class="text-right">τ fric.</th><th class="text-right">τ incl.</th><th class="text-right">τ inerc.</th><th class="text-right">τ pico</th><th class="text-right">τ rec. ×2</th><th class="text-right">rpm</th><th class="text-right">margen</th></tr></thead>
               <tbody id="motorRows"></tbody>
             </table>
           </div>
@@ -6371,8 +6376,8 @@ const PHOTO_DATA = {
         s: [8, 6, 5, 4],            // separación entre apoyos (casquillos/cojinetes) de cada eje, cm
         R: [15, 15, 10, 4.8],       // radio del eje, mm (Ø30, Ø30, Ø20, perno Ø9,6)
         ri: [4.8, 4.8, 4.8, 3],     // radio interior de la arandela de empuje, mm
-        cap: [17.7, 0, 0, 1.0],     // par disponible en la articulación, N·m (P0: 180 kg·cm; P3: supuesto)
-        rpm: [4, 0, 0, 15],         // velocidad disponible en la articulación, rpm
+        cap: [17.7, 0, 1.0, 1.0],     // par disponible en la articulación, N·m (P0: 180 kg·cm; P3: supuesto)
+        rpm: [4, 0, 15, 15],         // velocidad disponible en la articulación, rpm
       };
       let motCache = { key: '', rows: null, sweep: null };
       const motDeg = (a) => (a * 180) / Math.PI;
@@ -6440,7 +6445,7 @@ const PHOTO_DATA = {
           const cls = marg === null ? 'text-slate-400' : marg < 2 ? 'text-rose-300' : marg < 4 ? 'text-amber-300' : 'text-emerald-300';
           html += `<tr class="border-t border-slate-800"><td class="py-0.5 pr-1 text-sky-300 font-bold">${names[i]}</td><td class="text-right">${fmt(cur[i].ang)}°</td><td class="text-right">${fmt(r.mn, 0)}…${fmt(r.mx, 0)}°</td>` +
             `<td class="text-right">${fmt(cur[i].tauF * MOT.muStatic + cur[i].tauT, 2)}</td><td class="text-right text-amber-200">${fmt(r.maxF, 2)}</td><td class="text-right">${fmt(r.maxT, 2)}</td><td class="text-right">${fmt(r.maxI, 3)}</td>` +
-            `<td class="text-right font-bold">${fmt(req, 2)}</td><td class="text-right ${rpmOk === false ? 'text-rose-300' : ''}">${fmt(r.wRpm, 2)}</td><td class="text-right ${cls}">${marg === null ? mot : fmt(marg, 1) + '×'}</td></tr>`;
+            `<td class="text-right font-bold">${fmt(req, 2)}</td><td class="text-right text-slate-400">${fmt(req * 2, 2)}</td><td class="text-right ${rpmOk === false ? 'text-rose-300' : ''}">${fmt(r.wRpm, 2)}</td><td class="text-right ${cls}">${marg === null ? mot : fmt(marg, 1) + '×'}</td></tr>`;
         }
         document.getElementById('motorRows').innerHTML = html;
         document.getElementById('motorNote').textContent = `Par pico = μ_est·fricción + inclinación de eje (δ=${fmt(MOT.tiltDeg)}°) + inercia (T=${MOT.dur} s). Ejes verticales; M de vuelco máx.: ` + rows.map((r, i) => `P${i} ${fmt(r.maxMv, 1)} N·m`).join(' · ');
@@ -6452,6 +6457,7 @@ const PHOTO_DATA = {
       };
       window.__motorBind = () => {
         [['motMu', 'mu'], ['motTilt', 'tiltDeg'], ['motDur', 'dur']].forEach(([id, k]) => { const el = document.getElementById(id); if (el && !el.__b) { el.__b = 1; el.value = MOT[k]; el.addEventListener('input', () => { const v = parseFloat(el.value); if (v > 0) { MOT[k] = v; if (lastComputedState) updateMotorPanel(lastComputedState); } }); } });
+        [['motCap0', 'cap', 0], ['motCap2', 'cap', 2], ['motCap3', 'cap', 3]].forEach(([id, k, i]) => { const el = document.getElementById(id); if (el && !el.__b) { el.__b = 1; el.value = MOT[k][i]; el.addEventListener('input', () => { const v = parseFloat(el.value); if (v >= 0) { MOT[k][i] = v; if (lastComputedState) updateMotorPanel(lastComputedState); } }); } });
         const c = document.getElementById('motCouple'); if (c && !c.__b) { c.__b = 1; c.checked = MOT.couple; c.addEventListener('change', () => { MOT.couple = c.checked; if (lastComputedState) updateMotorPanel(lastComputedState); }); }
         const b = document.getElementById('motCsv'); if (b && !b.__b) { b.__b = 1; b.addEventListener('click', window.__motorCSV); }
       };
