@@ -641,7 +641,7 @@
           <label>Lado (cm) <input id="obsSize" type="number" step="1" class="w-full bg-slate-950 border border-slate-700 rounded px-1 py-0.5 text-teal-300"></label>
           <label>Altura (cm) <input id="obsH" type="number" step="10" class="w-full bg-slate-950 border border-slate-700 rounded px-1 py-0.5 text-teal-300"></label>
           <label>Margen mín. (cm) <input id="obsMargin" type="number" step="1" class="w-full bg-slate-950 border border-slate-700 rounded px-1 py-0.5 text-rose-300"></label>
-          <label class="flex items-end gap-1 pb-1"><input id="obsEn" type="checkbox"> Obstáculo activo</label>
+          <label class="flex items-end gap-1 pb-1"><input id="obsEn" type="checkbox"> Agregar obstáculo (solo esta prueba)</label>
         </div>
         <div id="obsLive" class="text-[10px] font-mono-tech text-slate-400"></div>
         <div class="flex items-center gap-2 text-[10px] font-mono-tech text-slate-300">
@@ -652,9 +652,25 @@
             <option value="par">Menos par motor</option>
           </select>
         </div>
+        <div class="flex items-center gap-2 text-[10px] font-mono-tech text-slate-300 flex-wrap">
+          <span>Pose final:</span>
+          <select id="planFinal" class="bg-slate-950 border border-slate-700 rounded px-1 py-0.5 text-amber-300">
+            <option value="ruta">La de la ruta (modo cine)</option>
+            <option value="vista">Mejor vista (prioridad sofá del fondo)</option>
+          </select>
+          <label>avance mín. <input id="planAdv" type="number" step="5" class="w-12 bg-slate-950 border border-slate-700 rounded px-1 py-0.5"> cm</label>
+        </div>
         <div class="flex items-center gap-2">
           <button id="planBtn" type="button" class="px-2 py-1 rounded-lg bg-sky-500 text-slate-950 font-bold text-[11px] disabled:opacity-50">Calcular trayectoria</button>
-          <button id="planCsv" type="button" class="px-2 py-1 rounded-lg bg-slate-800 text-sky-300 text-[11px]">CSV</button>
+          </div>
+        <div class="flex items-center gap-1.5 flex-wrap text-[10px]">
+          <span class="text-slate-400 font-mono-tech">Guardar:</span>
+          <button id="planJson" type="button" class="px-2 py-0.5 rounded bg-slate-800 text-sky-300">JSON</button>
+          <button id="planCsv" type="button" class="px-2 py-0.5 rounded bg-slate-800 text-sky-300">CSV</button>
+          <button id="planC" type="button" class="px-2 py-0.5 rounded bg-slate-800 text-sky-300">.h (ESP32)</button>
+          <label class="px-2 py-0.5 rounded bg-slate-800 text-emerald-300 cursor-pointer">Cargar JSON<input id="planLoad" type="file" accept=".json,application/json" class="hidden"></label>
+        </div>
+        <div class="flex items-center gap-2">
           <label class="flex items-center gap-1 text-[10px] font-mono-tech text-slate-300"><input id="planUse" type="checkbox"> Usar trayectoria calculada</label>
         </div>
         <div id="planMsg" class="text-[10px] font-mono-tech text-slate-500"></div>
@@ -6498,17 +6514,17 @@ const PHOTO_DATA = {
       // PLANIFICADOR DE TRAYECTORIA CON OBSTÁCULO (espacio de articulaciones, sin biela)
       // r = [θ0, θ1, θ2, α] en grados; PRM perezoso + Dijkstra + atajos
       // =========================================================================
-      const OBS = { x: 80, z: 70, size: 20, h: 250, margin: 5, enabled: true };
-      const PLAN = { use: false, id: 0, traj: null, info: null, busy: false, goal: 'corto', key: '' };
+      const OBS = { x: 80, z: 70, size: 20, h: 250, margin: 5, enabled: false };
+      const PLAN = { use: false, id: 0, traj: null, info: null, busy: false, goal: 'corto', key: '', final: 'vista', adv: 15 };
+      const obsOn = () => OBS.enabled && activeTab === 5;   // el obstáculo solo existe en la prueba 5
       window.__planUse = false;
       window.__planId = 0;
       const obsGroup = new THREE.Group();
       scene.add(obsGroup);
       const obsPoly = (m) => { const h = OBS.size / 2 + (m || 0); return [{ x: OBS.x - h, y: OBS.z - h }, { x: OBS.x + h, y: OBS.z - h }, { x: OBS.x + h, y: OBS.z + h }, { x: OBS.x - h, y: OBS.z + h }]; };
-      const obsKey = () => JSON.stringify([OBS.x, OBS.z, OBS.size, OBS.margin, OBS.enabled, params, hw.L1, hw.L2, hw.L3, hw.tvW, hw.tvD, hw.mountWall]);
+      const obsKey = () => JSON.stringify([OBS.x, OBS.z, OBS.size, OBS.margin, OBS.enabled, PLAN.final, PLAN.adv, params, hw.L1, hw.L2, hw.L3, hw.tvW, hw.tvD, hw.mountWall]);
       function rebuildObsMesh() {
         clearGroup(obsGroup);
-        if (!OBS.enabled) return;
         const g = new THREE.BoxGeometry(OBS.size, OBS.h, OBS.size);
         const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0x151515, roughness: 0.45, metalness: 0.2 }));
         m.position.set(OBS.x, OBS.h / 2, OBS.z);
@@ -6521,7 +6537,7 @@ const PHOTO_DATA = {
         obsGroup.add(halo2);
       }
       function obsClear(st) {
-        if (!OBS.enabled) return 999;
+        if (!obsOn()) return 999;
         const poly = obsPoly(0);
         let c = satPolygonsSignedDist(st.corners, poly);
         const segs = [[st.P0, st.P1], [st.P1, st.P2], [st.P2, st.P3]];
@@ -6529,7 +6545,7 @@ const PHOTO_DATA = {
         return c;
       }
       window.__drawObs = (ctx, tx, ty, scale) => {
-        if (!OBS.enabled) return;
+        if (!obsOn()) return;
         const p = obsPoly(0), q = obsPoly(OBS.margin);
         ctx.save();
         ctx.setLineDash([3, 2]); ctx.strokeStyle = 'rgba(239,68,68,0.9)'; ctx.lineWidth = 1;
@@ -6560,7 +6576,7 @@ const PHOTO_DATA = {
         if (r[3] < 10 || r[3] > 170) return null;
         const f = planFK(r), n = wallN(), P0 = f.P0;
         for (const P of [f.P1, f.P2, f.P3]) { if ((P.x - P0.x) * n.x + (P.y - P0.y) * n.y < -0.5 || P.y < 0.5) return null; }
-        if (OBS.enabled) {
+        if (obsOn()) {
           const poly = obsPoly(0), lim = OBS.margin + 1.2;
           if (segmentToPolygonDist(f.P0, f.P1, poly) < lim || segmentToPolygonDist(f.P1, f.P2, poly) < lim || segmentToPolygonDist(f.P2, f.P3, poly) < lim) return null;
         }
@@ -6614,7 +6630,41 @@ const PHOTO_DATA = {
       function nominalReport() {
         const poses = nominalPoses(100); let minc = 999, bad = 0;
         poses.forEach((p) => { const st = solveKinematics(p, { allowAutoPivotAlpha: true }); const c = obsClear(st); minc = Math.min(minc, c); if (c < OBS.margin) bad++; });
-        return { minc, bad };
+        const stF = solveKinematics(poses[poses.length - 1], { allowAutoPivotAlpha: true }), st0 = solveKinematics(poses[0], { allowAutoPivotAlpha: true });
+        return { minc, bad, view: viewMetrics(stF), adv: stF.P3.y - st0.P3.y };
+      }
+      const SOFAS = [{ n: 'Sofá del fondo', x: 225, z: 368, w: 0.5 }, { n: 'Sofá 2', x: 95, z: 265, w: 0.25 }, { n: 'Sofá 3', x: 355, z: 250, w: 0.25 }];
+      function viewMetrics(st) {
+        const C = { x: st.P3.x + st.ud.x * hw.tvD, y: st.P3.y + st.ud.y * hw.tvD };
+        return SOFAS.map((s) => { const vx = s.x - C.x, vy = s.z - C.y, d = Math.hypot(vx, vy), c = (vx * st.ud.x + vy * st.ud.y) / d; return { n: s.n, ang: radToDeg(Math.acos(Math.max(-1, Math.min(1, c)))), c, w: s.w }; });
+      }
+      const viewScore = (st) => viewMetrics(st).reduce((a, m) => a + m.w * (m.c > 0 ? m.c * m.c : 0), 0);
+      async function bestFinal(minAdv, s1, setMsg) {
+        const st0 = solveKinematics(nominalPoses(1)[0], { allowAutoPivotAlpha: true }), y0 = st0.P3.y;
+        const test = (x, y, th, al) => {
+          if (al < 10 || al > 170) return null;
+          const st = solveKinematics({ x3: x, y3: y, theta: th, alpha: al, tilt: params.tilt }, { allowAutoPivotAlpha: false });
+          if (st.hasAnyCollision || st.reachedAnnulusLimit || st.P3.y < y0 + minAdv || st.corners.some((c) => c.x < 3 || c.y < hw.wallD + 2)) return null;   // la TV queda dentro del salón: fuera del hueco y sin cruzar la pared de la ventana
+          const r = stateToR(st); if (Math.sign(r[1]) !== s1) return null; r[3] = al;
+          if (!planEval(r, false)) return null;
+          return { r, score: viewScore(st), x, y, th, al };
+        };
+        const top = [];
+        const keep = (c) => { if (!c) return; top.push(c); top.sort((a, b) => b.score - a.score); if (top.length > 4) top.pop(); };
+        for (let x = 4; x <= 124; x += 8) {
+          for (let y = y0 + minAdv; y <= y0 + minAdv + 100; y += 8) for (let th = -90; th <= 210; th += 10) for (let al = 30; al <= 150; al += 20) keep(test(x, y, th, al));
+          setMsg(`Buscando la mejor pose final… ${Math.round(((x - 4) / 120) * 100)}%`); await tick();
+        }
+        let best = top[0]; if (!best) return null;
+        for (const c0 of top.slice()) {
+          for (let dx = -4; dx <= 4; dx += 2) for (let dy = -4; dy <= 4; dy += 2) for (let dt = -5; dt <= 5; dt += 2.5) for (let da = -10; da <= 10; da += 5) { const c = test(c0.x + dx, c0.y + dy, c0.th + dt, c0.al + da); if (c && c.score > best.score) best = c; }
+        }
+        return best;
+      }
+      function trajMetrics(traj) {
+        let len = 0, minc = 999, prevE = null, first = null, last = null; const rot = [0, 0, 0, 0], tauPk = [0, 0, 0, 0];
+        traj.forEach((r, m) => { const e = planEval(r, true); if (!e) return; if (!first) first = e; last = e; minc = Math.min(minc, e.c); e.tau.forEach((t, i) => (tauPk[i] = Math.max(tauPk[i], t))); if (prevE) { len += Math.hypot(e.x - prevE.x, e.y - prevE.y); for (let k = 0; k < 4; k++) rot[k] += Math.abs(r[k] - traj[m - 1][k]); } prevE = e; });
+        return { len, rot, minc, tauPk, view: last ? viewMetrics(last.st) : null, adv: last && first ? last.y - first.y : 0, fin: last ? { x: last.x, y: last.y, theta: last.st.pose.theta, alpha: last.st.pose.alpha } : null };
       }
       async function planRun(goal, setMsg) {
         const t0 = performance.now(), rnd = mulberry(20260101);
@@ -6622,21 +6672,27 @@ const PHOTO_DATA = {
         const nomR = poses.map((p) => stateToR(solveKinematics(p, { allowAutoPivotAlpha: true })));
         // desenrollar el nominal (continuidad)
         for (let k = 1; k < nomR.length; k++) for (let i = 0; i < 3; i++) { while (nomR[k][i] - nomR[k - 1][i] > 180) nomR[k][i] -= 360; while (nomR[k][i] - nomR[k - 1][i] < -180) nomR[k][i] += 360; }
-        const rs = nomR[0], rg = nomR[nomR.length - 1], need = goal === 'par';
+        const rs = nomR[0], need = goal === 'par';
         const s1 = Math.sign(rs[1]) || 1;
+        let rg = nomR[nomR.length - 1], seeds = nomR;
+        if (PLAN.final === 'vista') {
+          const bf = await bestFinal(PLAN.adv, s1, setMsg);
+          if (!bf) return { ok: false, msg: 'No encontré ninguna pose final válida (fuera del hueco, sin colisión y a ≥ margen del obstáculo).' };
+          rg = bf.r; seeds = []; for (let k = 0; k <= 50; k++) seeds.push([0, 1, 2, 3].map((i) => rs[i] + (rg[i] - rs[i]) * (k / 50)));
+        }
         const eS = planEval(rs, need), eG = planEval(rg, need);
         if (!eS) return { ok: false, msg: 'La pose inicial (replegada) está en colisión o a menos del margen del obstáculo.' };
         if (!eG) return { ok: false, msg: 'La pose final (desplegada) está en colisión o a menos del margen del obstáculo.' };
         const Q = [], E = [];
         const addNode = (r, e) => { Q.push(r); E.push(e); };
         addNode(rs, eS); addNode(rg, eG);
-        nomR.slice(1, -1).forEach((r) => { const e = planEval(r, need); if (e) addNode(r, e); });
+        seeds.slice(1, -1).forEach((r) => { const e = planEval(r, need); if (e) addNode(r, e); });
         const lo = [-85, s1 > 0 ? 3 : -177, -178, 10], hi = [85, s1 > 0 ? 177 : -3, 178, 170];
         const NU = 3500, NJ = 3500;
         for (let i = 0; i < NU + 2 * NJ; i++) {
           let r;
           if (i < NU) r = lo.map((l, k) => l + rnd() * (hi[k] - l));
-          else { const sg = i < NU + NJ ? 10 : 25, b = nomR[Math.floor(rnd() * nomR.length)]; r = b.map((v, k) => Math.min(hi[k], Math.max(lo[k], v + sg * gauss(rnd)))); }
+          else { const sg = i < NU + NJ ? 10 : (PLAN.final === 'vista' ? 35 : 25), b = seeds[Math.floor(rnd() * seeds.length)]; r = b.map((v, k) => Math.min(hi[k], Math.max(lo[k], v + sg * gauss(rnd)))); }
           const e = planEval(r, need); if (e) addNode(r, e);
           if (i % 400 === 0) { setMsg(`Muestreando… ${Math.round((100 * i) / (NU + 2 * NJ))}%`); await tick(); }
         }
@@ -6700,10 +6756,8 @@ const PHOTO_DATA = {
           const u = cum[i] - cum[i - 1] > 1e-9 ? (s - cum[i - 1]) / (cum[i] - cum[i - 1]) : 0;
           traj.push([0, 1, 2, 3].map((k) => P[i - 1][k] + Math.min(1, Math.max(0, u)) * (P[i][k] - P[i - 1][k])));
         }
-        // métricas
-        let len = 0, minc = 999, prevE = null; const rot = [0, 0, 0, 0], tauPk = [0, 0, 0, 0];
-        traj.forEach((r, m) => { const e = planEval(r, true); if (!e) return; minc = Math.min(minc, e.c); e.tau.forEach((t, i) => (tauPk[i] = Math.max(tauPk[i], t))); if (prevE) { len += Math.hypot(e.x - prevE.x, e.y - prevE.y); for (let k = 0; k < 4; k++) rot[k] += Math.abs(r[k] - traj[m - 1][k]); } prevE = e; });
-        return { ok: true, traj, goal, len, rot, minc, tauPk, nodes: N, ms: performance.now() - t0, wp: P.length };
+        const mt = trajMetrics(traj);
+        return { ok: true, traj, goal, ...mt, nodes: N, ms: performance.now() - t0, wp: P.length };
       }
       window.__planPose = (t) => {
         const tr = PLAN.traj; if (!tr) return getPoseAtT.__nominal ? getPoseAtT.__nominal(t) : { x3: 0, y3: 0, theta: 0, alpha: 90, tilt: 0 };
@@ -6718,25 +6772,67 @@ const PHOTO_DATA = {
       }
       let obsLastTxt = '';
       window.__obsLive = (st) => {
+        obsGroup.visible = obsOn();
         const el = document.getElementById('obsLive'); if (!el) return;
-        const c = obsClear(st), txt = !OBS.enabled ? 'obstáculo desactivado' : `holgura al obstáculo: ${c.toFixed(1).replace('.', ',')} cm ${c < OBS.margin ? '⚠ < margen' : '✓'}`;
-        if (txt !== obsLastTxt) { obsLastTxt = txt; el.textContent = txt; el.className = 'font-bold ' + (!OBS.enabled ? 'text-slate-400' : c < OBS.margin ? 'text-rose-400' : 'text-emerald-400'); }
+        const c = obsClear(st), txt = !obsOn() ? 'obstáculo desactivado' : `holgura al obstáculo: ${c.toFixed(1).replace('.', ',')} cm ${c < OBS.margin ? '⚠ < margen' : '✓'}`;
+        if (txt !== obsLastTxt) { obsLastTxt = txt; el.textContent = txt; el.className = 'font-bold ' + (!obsOn() ? 'text-slate-400' : c < OBS.margin ? 'text-rose-400' : 'text-emerald-400'); }
       };
       function planUpdateInfo() {
         const el = document.getElementById('planInfo'); if (!el) return;
         const nr = nominalReport();
-        let h = `<div>Trayectoria de la ruta actual: holgura mín. ${nr.minc > 900 ? '—' : nr.minc.toFixed(1).replace('.', ',')} cm · ${nr.bad > 0 ? `<span class="text-rose-400 font-bold">choca/invade margen en ${nr.bad}% del recorrido</span>` : '<span class="text-emerald-400 font-bold">libre</span>'}</div>`;
+        let h = `<div>Trayectoria de la ruta actual: holgura mín. ${nr.minc > 900 ? '—' : nr.minc.toFixed(1).replace('.', ',')} cm · ${nr.bad > 0 ? `<span class="text-rose-400 font-bold">choca/invade margen en ${nr.bad}% del recorrido</span>` : '<span class="text-emerald-400 font-bold">libre</span>'}</div>` +
+          `<div class="text-slate-400">Pose final de la ruta: ${nr.adv >= 0 ? '+' : ''}${nr.adv.toFixed(1).replace('.', ',')} cm de avance · pantalla → ${nr.view.map((m) => `${m.n} ${m.ang.toFixed(0)}°`).join(' · ')}</div>`;
         const I = PLAN.info;
         if (I && I.ok) {
           const f = (v, d = 1) => v.toFixed(d).replace('.', ',');
           const stale = PLAN.key !== obsKey() ? '<div class="text-amber-300 font-bold">⚠ Obstáculo/parámetros cambiados: recalcula.</div>' : '';
-          h += stale + `<div class="mt-1 text-sky-300 font-bold">Trayectoria calculada (${{ corto: 'más corta', giro: 'menos giro', par: 'menos par' }[I.goal]})</div>` +
-            `<div>Recorrido de P3: ${f(I.len)} cm · holgura mín.: ${f(I.minc)} cm · ${I.wp} puntos de paso</div>` +
+          h += stale + `<div class="mt-1 text-sky-300 font-bold">Trayectoria calculada (${{ corto: 'más corta', giro: 'menos giro', par: 'menos par' }[I.goal] || I.goal})</div>` +
+            (I.fin ? `<div>Pose final: P3 (${f(I.fin.x)}; ${f(I.fin.y)}) · ${I.adv >= 0 ? '+' : ''}${f(I.adv)} cm respecto a la partida · θ ${f(wrap180(I.fin.theta), 0)}°</div>` : '') +
+            (I.view ? `<div>Pantalla → ${I.view.map((m) => `${m.n} <span class="${m.ang < 35 ? 'text-emerald-300' : m.ang < 60 ? 'text-amber-300' : 'text-rose-300'} font-bold">${f(m.ang, 0)}°</span>`).join(' · ')}</div>` : '') +
+            `<div>Recorrido de P3: ${f(I.len)} cm · holgura mín. al obstáculo: ${I.minc >= 80 ? '—' : f(I.minc) + ' cm'} · ${I.wp} puntos de paso</div>` +
             `<div>Giro total: θ0 ${f(I.rot[0], 0)}° · θ1 ${f(I.rot[1], 0)}° · θ2 ${f(I.rot[2], 0)}° · θ3 ${f(I.rot[3], 0)}° (Σ ${f(I.rot[0] + I.rot[1] + I.rot[2] + I.rot[3], 0)}°)</div>` +
             `<div>Par estático pico: P0 ${f(I.tauPk[0], 2)} · P1 ${f(I.tauPk[1], 2)} · P2 ${f(I.tauPk[2], 2)} · P3 ${f(I.tauPk[3], 2)} N·m</div>` +
             `<div class="text-slate-500">${I.nodes} configuraciones · ${f(I.ms / 1000)} s de cálculo</div>`;
         } else if (I) h += `<div class="mt-1 text-rose-400 font-bold">${I.msg}</div>`;
         el.innerHTML = h;
+      }
+      function planSeries(dt) {
+        const tr = PLAN.traj, T = MOT.dur, out = [], n = Math.round(T / dt);
+        for (let k = 0; k <= n; k++) {
+          const u = k / n, s = u * u * (3 - 2 * u) * (tr.length - 1), i = Math.min(tr.length - 2, Math.floor(s)), f = s - i;
+          const r = [0, 1, 2, 3].map((q) => tr[i][q] + f * (tr[i + 1][q] - tr[i][q]));
+          out.push([+(k * dt).toFixed(3), +r[0].toFixed(3), +r[1].toFixed(3), +r[2].toFixed(3), +(r[3] - 90).toFixed(3)]);
+        }
+        return out;
+      }
+      function download(name, text, type) {
+        const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: type || 'text/plain' })); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+      }
+      function planExportJSON() {
+        const mt = trajMetrics(PLAN.traj);
+        return JSON.stringify({
+          format: 'visor3d-trayectoria-v1', mount: 'XINLEI MAP3L', fecha: new Date().toISOString().slice(0, 10),
+          lengths_cm: [hw.L1, hw.L2, hw.L3], duration_s: MOT.dur, sample_rate_hz: 20,
+          convention: 'theta0 = L1 respecto a la normal de la pared; theta1 = L2 respecto a L1; theta2 = L3 respecto a L2; theta3 = giro del plano de la TV respecto a la perpendicular a L3 (alpha-90). Grados; + hacia +Y del plano.',
+          joints: ['theta0_deg', 'theta1_deg', 'theta2_deg', 'theta3_deg'],
+          criterion: PLAN.info && PLAN.info.goal, obstacle: OBS.enabled ? { x: OBS.x, z: OBS.z, size: OBS.size, height: OBS.h, margin_cm: OBS.margin } : null,
+          min_clearance_cm: +mt.minc.toFixed(2), final_P3_cm: mt.fin, joint_range_deg: [0, 1, 2, 3].map((i) => { const v = PLAN.traj.map((r) => (i === 3 ? r[3] - 90 : r[i])); return [+Math.min.apply(null, v).toFixed(2), +Math.max.apply(null, v).toFixed(2)]; }),
+          samples_t_theta0_theta1_theta2_theta3: planSeries(0.05),
+          r_traj_deg: PLAN.traj.map((r) => r.map((v) => +v.toFixed(4))),
+        }, null, 1);
+      }
+      function planExportC() {
+        const s = planSeries(0.05);
+        let c = `// Trayectoria calculada por el visor 3D (XINLEI MAP3L) · ángulos de articulación en centésimas de grado\n// Columnas: theta0 (P0), theta1 (P1), theta2 (P2), theta3 (P3 = alpha-90). Periodo de muestreo: 50 ms. Duración: ${MOT.dur} s.\n#pragma once\n#include <stdint.h>\n#define TRAJ_N ${s.length}\n#define TRAJ_DT_MS 50\nstatic const int16_t TRAJ_CDEG[TRAJ_N][4] = {\n`;
+        s.forEach((r, i) => { c += `  {${r.slice(1).map((v) => Math.round(v * 100)).join(', ')}}${i < s.length - 1 ? ',' : ''}\n`; });
+        return c + '};\n';
+      }
+      function planImport(text) {
+        const d = JSON.parse(text);
+        if (d.format !== 'visor3d-trayectoria-v1' || !Array.isArray(d.r_traj_deg) || d.r_traj_deg.length < 2) throw new Error('Archivo no válido');
+        PLAN.traj = d.r_traj_deg.map((r) => r.slice(0, 4)); PLAN.id++;
+        PLAN.info = { ok: true, goal: 'importada', traj: PLAN.traj, ...trajMetrics(PLAN.traj), nodes: '—', ms: 0, wp: PLAN.traj.length }; PLAN.key = obsKey();
+        setPlanUse(true); planUpdateInfo();
       }
       window.__planBind = () => {
         if (window.__planBound) return; window.__planBound = true;
@@ -6757,15 +6853,16 @@ const PHOTO_DATA = {
           } catch (e) { console.warn('plan', e); msg.textContent = 'Error: ' + e.message; window.__planUse = PLAN.use; }
           btn.disabled = false; PLAN.busy = false; planUpdateInfo();
         });
-        document.getElementById('planCsv').addEventListener('click', () => {
-          if (!PLAN.traj) return; let csv = 't;th0;th1;th2;th3(alpha-90);holgura_cm\n;';
-          csv = 't;th0;th1;th2;th3;holgura_cm\n';
-          PLAN.traj.forEach((r, m) => { const e = planEval(r, false); csv += [(m / (PLAN.traj.length - 1)).toFixed(4), r[0].toFixed(2), r[1].toFixed(2), r[2].toFixed(2), (r[3] - 90).toFixed(2), e ? e.c.toFixed(1) : ''].join(';') + '\n'; });
-          const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = 'trayectoria_evitando_obstaculo.csv'; a.click();
-        });
+        document.getElementById('planCsv').addEventListener('click', () => { if (!PLAN.traj) return; download('trayectoria.csv', 't_s;theta0;theta1;theta2;theta3\n' + planSeries(0.05).map((r) => r.join(';')).join('\n') + '\n', 'text/csv'); });
+        document.getElementById('planJson').addEventListener('click', () => { if (PLAN.traj) download('trayectoria.json', planExportJSON(), 'application/json'); });
+        document.getElementById('planC').addEventListener('click', () => { if (PLAN.traj) download('trayectoria.h', planExportC()); });
+        document.getElementById('planLoad').addEventListener('change', (e) => { const f = e.target.files[0]; if (!f) return; f.text().then((t) => { try { planImport(t); document.getElementById('planMsg').textContent = 'Trayectoria cargada desde archivo.'; } catch (err) { document.getElementById('planMsg').textContent = 'Error al cargar: ' + err.message; } }); e.target.value = ''; });
+        document.getElementById('planFinal').value = PLAN.final;
+        document.getElementById('planFinal').addEventListener('change', (e) => { PLAN.final = e.target.value; planUpdateInfo(); });
+        const adv = document.getElementById('planAdv'); adv.value = PLAN.adv; adv.addEventListener('input', () => { const v = parseFloat(adv.value); if (isFinite(v) && v >= 0) PLAN.adv = v; });
         rebuildObsMesh(); planUpdateInfo();
       };
-      window.__planDebug = { planFK, stateToR, planEval, planRun, OBS, PLAN, nominalPoses, solveKinematics, getPoseAtT };
+      window.__planDebug = { planExportJSON, planExportC, planSeries, planImport, trajMetrics, viewMetrics, planFK, stateToR, planEval, planRun, OBS, PLAN, nominalPoses, solveKinematics, getPoseAtT };
 
       function drawMomentDiagram(mMax, rzTotal) {
         const c = document.getElementById('diagramCanvas');
