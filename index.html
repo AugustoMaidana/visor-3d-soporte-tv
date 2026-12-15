@@ -219,11 +219,12 @@
 
       <!-- Navegación Pestañas + Reproductor + Tira Esfuerzos en Vivo -->
       <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3 shadow-xl flex flex-col gap-2.5 shrink-0">
-        <div class="grid grid-cols-4 gap-1 bg-slate-950 p-1 rounded-xl border border-slate-800 text-[11px]">
+        <div class="grid grid-cols-5 gap-1 bg-slate-950 p-1 rounded-xl border border-slate-800 text-[11px]">
           <button id="tab1Btn" type="button" class="py-1.5 px-1 rounded-lg font-bold bg-sky-500 text-slate-950 transition">1. Ruta</button>
           <button id="tab2Btn" type="button" class="py-1.5 px-1 rounded-lg font-semibold text-slate-400 hover:text-white transition">2. Pose</button>
           <button id="tab3Btn" type="button" class="py-1.5 px-1 rounded-lg font-semibold text-slate-400 hover:text-white transition">3. Equipo</button>
           <button id="tab4Btn" type="button" class="py-1.5 px-1 rounded-lg font-semibold text-slate-400 hover:text-white transition">4. Esfuerzos</button>
+          <button id="tab5Btn" type="button" class="py-1.5 px-1 rounded-lg font-semibold text-slate-400 hover:text-white transition">5. Evitar</button>
         </div>
 
         <!-- Reproductor -->
@@ -606,7 +607,7 @@
         <!-- 5. Motorización: ángulos relativos y par por articulación -->
         <div id="motorPanel" class="bg-slate-950 border border-slate-800 rounded-xl p-2 flex flex-col gap-1.5">
           <div class="flex justify-between text-[10px] font-mono-tech">
-            <span class="text-slate-400 font-bold">5. Motorización · ángulos relativos (θ) y par por articulación</span>
+            <span class="text-slate-400 font-bold">Motorización · ángulos relativos (θ) y par por articulación</span>
             <button id="motCsv" type="button" class="px-1.5 rounded bg-slate-800 text-sky-300 hover:bg-slate-700">CSV</button>
           </div>
           <div class="grid grid-cols-4 gap-1 text-[10px] font-mono-tech text-slate-300 items-center">
@@ -629,6 +630,35 @@
           <div id="motorNote" class="text-[9.5px] text-slate-500 font-mono-tech"></div>
         </div>
 
+      </div>
+
+      <!-- Pestaña 5: trayectoria con obstáculo -->
+      <div id="tab5Panel" class="hidden bg-slate-900 border border-slate-800 rounded-2xl p-3 shadow-xl flex-col gap-2.5">
+        <div class="text-[11px] font-bold text-slate-300">Trayectoria evitando un obstáculo (columna vertical)</div>
+        <div class="grid grid-cols-2 gap-1.5 text-[10px] font-mono-tech text-slate-300">
+          <label>X (cm) <input id="obsX" type="number" step="1" class="w-full bg-slate-950 border border-slate-700 rounded px-1 py-0.5 text-sky-300"></label>
+          <label>Z (cm) <input id="obsZ" type="number" step="1" class="w-full bg-slate-950 border border-slate-700 rounded px-1 py-0.5 text-sky-300"></label>
+          <label>Lado (cm) <input id="obsSize" type="number" step="1" class="w-full bg-slate-950 border border-slate-700 rounded px-1 py-0.5 text-teal-300"></label>
+          <label>Altura (cm) <input id="obsH" type="number" step="10" class="w-full bg-slate-950 border border-slate-700 rounded px-1 py-0.5 text-teal-300"></label>
+          <label>Margen mín. (cm) <input id="obsMargin" type="number" step="1" class="w-full bg-slate-950 border border-slate-700 rounded px-1 py-0.5 text-rose-300"></label>
+          <label class="flex items-end gap-1 pb-1"><input id="obsEn" type="checkbox"> Obstáculo activo</label>
+        </div>
+        <div id="obsLive" class="text-[10px] font-mono-tech text-slate-400"></div>
+        <div class="flex items-center gap-2 text-[10px] font-mono-tech text-slate-300">
+          <span>Criterio:</span>
+          <select id="planGoal" class="bg-slate-950 border border-slate-700 rounded px-1 py-0.5 text-amber-300">
+            <option value="corto">Camino más corto</option>
+            <option value="giro">Menos giro</option>
+            <option value="par">Menos par motor</option>
+          </select>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="planBtn" type="button" class="px-2 py-1 rounded-lg bg-sky-500 text-slate-950 font-bold text-[11px] disabled:opacity-50">Calcular trayectoria</button>
+          <button id="planCsv" type="button" class="px-2 py-1 rounded-lg bg-slate-800 text-sky-300 text-[11px]">CSV</button>
+          <label class="flex items-center gap-1 text-[10px] font-mono-tech text-slate-300"><input id="planUse" type="checkbox"> Usar trayectoria calculada</label>
+        </div>
+        <div id="planMsg" class="text-[10px] font-mono-tech text-slate-500"></div>
+        <div id="planInfo" class="text-[10px] font-mono-tech text-slate-300 leading-relaxed"></div>
       </div>
 
     </aside>
@@ -5764,6 +5794,7 @@ const PHOTO_DATA = {
       }
       function getPoseAtT(tRaw) {
         const t = clamp(tRaw, 0, 1);
+        if (window.__planUse && poseMode !== 'free') return window.__planPose(t);
         if (poseMode !== 'free') {
           const p0Pose = smartPresets[0] || { x3: hw.nicheW / 2, y3: 20.5, theta: 0, alpha: 16 };
           const x0 = p0Pose.x3;
@@ -6179,6 +6210,7 @@ const PHOTO_DATA = {
           ctx.lineTo(tx(b.x), ty(b.y));
           ctx.stroke();
         };
+        if (window.__drawObs) window.__drawObs(ctx, tx, ty, scale);
         drawSeg(state.P0, state.P1, col1, 4.2);
         if (hw.numArms === 2) {
           drawSeg(state.P1, state.P3, col2, 4.2);
@@ -6411,7 +6443,7 @@ const PHOTO_DATA = {
         return out;
       }
       function motSweep() {
-        const key = JSON.stringify([params.xFinal, params.yFinal, params.thetaFinal, params.alphaFinal, params.yExit, params.tilt, poseMode, hw.tvMass, hw.tvD, hw.tvH, hw.mountKey, stressCfg.armMass, MOT]);
+        const key = JSON.stringify([window.__planId||0, params.xFinal, params.yFinal, params.thetaFinal, params.alphaFinal, params.yExit, params.tilt, poseMode, hw.tvMass, hw.tvD, hw.tvH, hw.mountKey, stressCfg.armMass, MOT]);
         if (motCache.key === key) return motCache;
         const N = 50, samples = [];
         for (let i = 0; i <= N; i++) { const st = solveKinematics(getPoseAtT(i / N), { allowAutoPivotAlpha: true }); samples.push({ t: i / N, j: motJoints(st) }); }
@@ -6461,6 +6493,279 @@ const PHOTO_DATA = {
         const c = document.getElementById('motCouple'); if (c && !c.__b) { c.__b = 1; c.checked = MOT.couple; c.addEventListener('change', () => { MOT.couple = c.checked; if (lastComputedState) updateMotorPanel(lastComputedState); }); }
         const b = document.getElementById('motCsv'); if (b && !b.__b) { b.__b = 1; b.addEventListener('click', window.__motorCSV); }
       };
+
+      // =========================================================================
+      // PLANIFICADOR DE TRAYECTORIA CON OBSTÁCULO (espacio de articulaciones, sin biela)
+      // r = [θ0, θ1, θ2, α] en grados; PRM perezoso + Dijkstra + atajos
+      // =========================================================================
+      const OBS = { x: 80, z: 70, size: 20, h: 250, margin: 5, enabled: true };
+      const PLAN = { use: false, id: 0, traj: null, info: null, busy: false, goal: 'corto', key: '' };
+      window.__planUse = false;
+      window.__planId = 0;
+      const obsGroup = new THREE.Group();
+      scene.add(obsGroup);
+      const obsPoly = (m) => { const h = OBS.size / 2 + (m || 0); return [{ x: OBS.x - h, y: OBS.z - h }, { x: OBS.x + h, y: OBS.z - h }, { x: OBS.x + h, y: OBS.z + h }, { x: OBS.x - h, y: OBS.z + h }]; };
+      const obsKey = () => JSON.stringify([OBS.x, OBS.z, OBS.size, OBS.margin, OBS.enabled, params, hw.L1, hw.L2, hw.L3, hw.tvW, hw.tvD, hw.mountWall]);
+      function rebuildObsMesh() {
+        clearGroup(obsGroup);
+        if (!OBS.enabled) return;
+        const g = new THREE.BoxGeometry(OBS.size, OBS.h, OBS.size);
+        const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0x151515, roughness: 0.45, metalness: 0.2 }));
+        m.position.set(OBS.x, OBS.h / 2, OBS.z);
+        obsGroup.add(m);
+        const gm = new THREE.BoxGeometry(OBS.size + 2 * OBS.margin, 0.6, OBS.size + 2 * OBS.margin);
+        const halo = new THREE.Mesh(gm, new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.35 }));
+        halo.position.set(OBS.x, 0.4, OBS.z);
+        obsGroup.add(halo);
+        const halo2 = halo.clone(); halo2.position.y = params.zVesa; halo2.material = halo.material.clone(); halo2.material.opacity = 0.18;
+        obsGroup.add(halo2);
+      }
+      function obsClear(st) {
+        if (!OBS.enabled) return 999;
+        const poly = obsPoly(0);
+        let c = satPolygonsSignedDist(st.corners, poly);
+        const segs = [[st.P0, st.P1], [st.P1, st.P2], [st.P2, st.P3]];
+        for (const s of segs) c = Math.min(c, segmentToPolygonDist(s[0], s[1], poly) - 1.2);
+        return c;
+      }
+      window.__drawObs = (ctx, tx, ty, scale) => {
+        if (!OBS.enabled) return;
+        const p = obsPoly(0), q = obsPoly(OBS.margin);
+        ctx.save();
+        ctx.setLineDash([3, 2]); ctx.strokeStyle = 'rgba(239,68,68,0.9)'; ctx.lineWidth = 1;
+        ctx.beginPath(); q.forEach((c, i) => (i ? ctx.lineTo(tx(c.x), ty(c.y)) : ctx.moveTo(tx(c.x), ty(c.y)))); ctx.closePath(); ctx.stroke();
+        ctx.setLineDash([]); ctx.fillStyle = 'rgba(30,30,30,0.95)'; ctx.strokeStyle = '#f59e0b';
+        ctx.beginPath(); p.forEach((c, i) => (i ? ctx.lineTo(tx(c.x), ty(c.y)) : ctx.moveTo(tx(c.x), ty(c.y)))); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.restore();
+      };
+      const wallN = () => (hw.mountWall === 'right' ? { x: -1, y: 0 } : hw.mountWall === 'back' ? { x: 0, y: 1 } : { x: 1, y: 0 });
+      const wrap180 = (d) => { while (d > 180) d -= 360; while (d <= -180) d += 360; return d; };
+      function planFK(r) {
+        const P0 = getAnchorPointAndBasePoly().P0, n = wallN(), phn = Math.atan2(n.y, n.x);
+        const f1 = phn + degToRad(r[0]), f2 = f1 + degToRad(r[1]), f3 = f2 + degToRad(r[2]);
+        const P1 = { x: P0.x + hw.L1 * Math.cos(f1), y: P0.y + hw.L1 * Math.sin(f1) };
+        const P2 = { x: P1.x + hw.L2 * Math.cos(f2), y: P1.y + hw.L2 * Math.sin(f2) };
+        const P3 = { x: P2.x + hw.L3 * Math.cos(f3), y: P2.y + hw.L3 * Math.sin(f3) };
+        const psi = f3 + Math.PI, al = degToRad(r[3]);
+        const th = hw.mountWall === 'right' ? Math.PI - psi + al : -psi - al;
+        return { P0, P1, P2, P3, theta: radToDeg(th) };
+      }
+      function stateToR(st) {
+        const n = wallN(), phn = Math.atan2(n.y, n.x);
+        const f1 = Math.atan2(st.P1.y - st.P0.y, st.P1.x - st.P0.x), f2 = Math.atan2(st.P2.y - st.P1.y, st.P2.x - st.P1.x), f3 = Math.atan2(st.P3.y - st.P2.y, st.P3.x - st.P2.x);
+        return [wrap180(radToDeg(f1 - phn)), wrap180(radToDeg(f2 - f1)), wrap180(radToDeg(f3 - f2)), st.pose.alpha];
+      }
+      function rToPose(r) { const f = planFK(r); return { x3: f.P3.x, y3: f.P3.y, theta: f.theta, alpha: r[3], tilt: params.tilt }; }
+      function planEval(r, needTau) {
+        if (r[3] < 10 || r[3] > 170) return null;
+        const f = planFK(r), n = wallN(), P0 = f.P0;
+        for (const P of [f.P1, f.P2, f.P3]) { if ((P.x - P0.x) * n.x + (P.y - P0.y) * n.y < -0.5 || P.y < 0.5) return null; }
+        if (OBS.enabled) {
+          const poly = obsPoly(0), lim = OBS.margin + 1.2;
+          if (segmentToPolygonDist(f.P0, f.P1, poly) < lim || segmentToPolygonDist(f.P1, f.P2, poly) < lim || segmentToPolygonDist(f.P2, f.P3, poly) < lim) return null;
+        }
+        const st = solveKinematics({ x3: f.P3.x, y3: f.P3.y, theta: f.theta, alpha: r[3], tilt: params.tilt }, { allowAutoPivotAlpha: false, lockedP2: f.P2 });
+        if (st.hasAnyCollision || st.reachedAnnulusLimit) return null;
+        if (dist2D(st.P1, f.P1) > 0.4) return null;
+        const c = obsClear(st);
+        if (c < OBS.margin) return null;
+        const e = { st, c: Math.min(c, 80), x: f.P3.x, y: f.P3.y };
+        if (needTau) { const j = motJoints(st); e.tau = j.map((q) => MOT.muStatic * q.tauF + q.tauT); }
+        return e;
+      }
+      const safetyF = (c) => 1 + 0.5 * Math.max(0, (25 - c) / 20);
+      function stepCost(goal, ea, eb, dq) {
+        const sum = dq[0] + dq[1] + dq[2] + dq[3];
+        let base;
+        if (goal === 'corto') base = Math.hypot(ea.x - eb.x, ea.y - eb.y) + 0.02 * sum;
+        else if (goal === 'giro') base = sum;
+        else { base = 0.001 * sum; for (let i = 0; i < 4; i++) base += 0.5 * (ea.tau[i] + eb.tau[i]) * dq[i] * Math.PI / 180; }
+        return base * safetyF(0.5 * (ea.c + eb.c));
+      }
+      function edgeScan(ra, rb, goal) {
+        const dq = [0, 1, 2, 3].map((i) => Math.abs(rb[i] - ra[i]));
+        const n = Math.max(1, Math.ceil(Math.max.apply(null, dq) / 1.5));
+        const need = goal === 'par';
+        let prev = null, cost = 0, minc = 999;
+        for (let k = 0; k <= n; k++) {
+          const u = k / n, r = [0, 1, 2, 3].map((i) => ra[i] + u * (rb[i] - ra[i]));
+          const e = planEval(r, need);
+          if (!e) return null;
+          minc = Math.min(minc, e.c);
+          if (prev) cost += stepCost(goal, prev, e, dq.map((d) => d / n));
+          prev = e;
+        }
+        return { cost, minc };
+      }
+      function mulberry(a) { return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+      const tick = () => new Promise((r) => setTimeout(r, 0));
+      function gauss(rnd) { return Math.sqrt(-2 * Math.log(rnd() + 1e-12)) * Math.cos(2 * Math.PI * rnd()); }
+      class MinHeap {
+        constructor() { this.a = []; }
+        push(k, v) { const a = this.a; a.push([k, v]); let i = a.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (a[p][0] <= a[i][0]) break; [a[p], a[i]] = [a[i], a[p]]; i = p; } }
+        pop() { const a = this.a, top = a[0], last = a.pop(); if (a.length) { a[0] = last; let i = 0; for (;;) { let l = 2 * i + 1, r = l + 1, m = i; if (l < a.length && a[l][0] < a[m][0]) m = l; if (r < a.length && a[r][0] < a[m][0]) m = r; if (m === i) break; [a[m], a[i]] = [a[i], a[m]]; i = m; } } return top; }
+        get size() { return this.a.length; }
+      }
+      function nominalPoses(N) {
+        const prev = window.__planUse; window.__planUse = false;
+        const out = []; for (let i = 0; i <= N; i++) out.push(getPoseAtT(i / N));
+        window.__planUse = prev; return out;
+      }
+      function nominalReport() {
+        const poses = nominalPoses(100); let minc = 999, bad = 0;
+        poses.forEach((p) => { const st = solveKinematics(p, { allowAutoPivotAlpha: true }); const c = obsClear(st); minc = Math.min(minc, c); if (c < OBS.margin) bad++; });
+        return { minc, bad };
+      }
+      async function planRun(goal, setMsg) {
+        const t0 = performance.now(), rnd = mulberry(20260101);
+        const poses = nominalPoses(50);
+        const nomR = poses.map((p) => stateToR(solveKinematics(p, { allowAutoPivotAlpha: true })));
+        // desenrollar el nominal (continuidad)
+        for (let k = 1; k < nomR.length; k++) for (let i = 0; i < 3; i++) { while (nomR[k][i] - nomR[k - 1][i] > 180) nomR[k][i] -= 360; while (nomR[k][i] - nomR[k - 1][i] < -180) nomR[k][i] += 360; }
+        const rs = nomR[0], rg = nomR[nomR.length - 1], need = goal === 'par';
+        const s1 = Math.sign(rs[1]) || 1;
+        const eS = planEval(rs, need), eG = planEval(rg, need);
+        if (!eS) return { ok: false, msg: 'La pose inicial (replegada) está en colisión o a menos del margen del obstáculo.' };
+        if (!eG) return { ok: false, msg: 'La pose final (desplegada) está en colisión o a menos del margen del obstáculo.' };
+        const Q = [], E = [];
+        const addNode = (r, e) => { Q.push(r); E.push(e); };
+        addNode(rs, eS); addNode(rg, eG);
+        nomR.slice(1, -1).forEach((r) => { const e = planEval(r, need); if (e) addNode(r, e); });
+        const lo = [-85, s1 > 0 ? 3 : -177, -178, 10], hi = [85, s1 > 0 ? 177 : -3, 178, 170];
+        const NU = 3500, NJ = 3500;
+        for (let i = 0; i < NU + 2 * NJ; i++) {
+          let r;
+          if (i < NU) r = lo.map((l, k) => l + rnd() * (hi[k] - l));
+          else { const sg = i < NU + NJ ? 10 : 25, b = nomR[Math.floor(rnd() * nomR.length)]; r = b.map((v, k) => Math.min(hi[k], Math.max(lo[k], v + sg * gauss(rnd)))); }
+          const e = planEval(r, need); if (e) addNode(r, e);
+          if (i % 400 === 0) { setMsg(`Muestreando… ${Math.round((100 * i) / (NU + 2 * NJ))}%`); await tick(); }
+        }
+        const N = Q.length;
+        if (N < 50) return { ok: false, msg: 'Casi todo el espacio de configuraciones está bloqueado por el obstáculo y el margen.' };
+        const K = 14, adj = Array.from({ length: N }, () => []);
+        const flat = new Float64Array(N * 4); Q.forEach((r, i) => { for (let k = 0; k < 4; k++) flat[i * 4 + k] = r[k]; });
+        for (let a = 0; a < N; a++) {
+          const best = [];
+          for (let b = 0; b < N; b++) {
+            if (a === b) continue;
+            const d0 = flat[a * 4] - flat[b * 4], d1 = flat[a * 4 + 1] - flat[b * 4 + 1], d2 = flat[a * 4 + 2] - flat[b * 4 + 2], d3 = flat[a * 4 + 3] - flat[b * 4 + 3];
+            const d = d0 * d0 + d1 * d1 + d2 * d2 + d3 * d3;
+            if (best.length < K || d < best[best.length - 1][0]) { let p = best.length; best.push([d, b]); while (p > 0 && best[p - 1][0] > d) { best[p] = best[p - 1]; p--; } best[p] = [d, b]; if (best.length > K) best.pop(); }
+          }
+          best.forEach((x) => { adj[a].push(x[1]); adj[x[1]].push(a); });
+          if (a % 300 === 0) { setMsg(`Conectando… ${Math.round((100 * a) / N)}%`); await tick(); }
+        }
+        const edgeKey = (a, b) => (a < b ? a * N + b : b * N + a);
+        const bad = new Set(), good = new Map();
+        const est = (a, b) => { const dq = [0, 1, 2, 3].map((k) => Math.abs(flat[a * 4 + k] - flat[b * 4 + k])); return stepCost(goal, E[a], E[b], dq); };
+        const dijkstra = () => {
+          const dist = new Float64Array(N).fill(Infinity), prev = new Int32Array(N).fill(-1), h = new MinHeap();
+          dist[0] = 0; h.push(0, 0);
+          while (h.size) { const [d, u] = h.pop(); if (d > dist[u]) continue; if (u === 1) break;
+            for (const v of adj[u]) { if (bad.has(edgeKey(u, v))) continue; const nd = d + (good.has(edgeKey(u, v)) ? good.get(edgeKey(u, v)).cost : est(u, v)); if (nd < dist[v]) { dist[v] = nd; prev[v] = u; h.push(nd, v); } } }
+          if (!isFinite(dist[1])) return null;
+          const path = []; for (let u = 1; u !== -1; u = prev[u]) path.push(u); return path.reverse();
+        };
+        let path = null, iters = 0, segs = null;
+        for (;;) {
+          path = dijkstra();
+          if (!path) return { ok: false, msg: 'No existe trayectoria libre con ese margen: el obstáculo bloquea todos los caminos hallados. Reduce el margen o mueve el obstáculo.' };
+          let allOk = true; segs = [];
+          for (let i = 0; i + 1 < path.length; i++) {
+            const a = path[i], b = path[i + 1], k = edgeKey(a, b);
+            let g = good.get(k);
+            if (!g) { g = edgeScan(Q[a], Q[b], goal); if (!g) { bad.add(k); allOk = false; break; } good.set(k, g); }
+            segs.push(g.cost);
+          }
+          if (allOk) break;
+          if (++iters % 5 === 0) { setMsg(`Validando aristas… (${bad.size} descartadas)`); await tick(); }
+          if (iters > 3000) return { ok: false, msg: 'No se logró validar un camino (demasiadas aristas inválidas).' };
+        }
+        let P = path.map((i) => Q[i].slice());
+        // atajos
+        for (let it = 0; it < 300 && P.length > 2; it++) {
+          const i = Math.floor(rnd() * (P.length - 2)), j = i + 2 + Math.floor(rnd() * (P.length - i - 2));
+          if (j >= P.length) continue;
+          const g = edgeScan(P[i], P[j], goal);
+          if (!g) continue;
+          let old = 0; for (let k = i; k < j; k++) old += segs[k];
+          if (g.cost < old) { P.splice(i + 1, j - i - 1); segs.splice(i, j - i, g.cost); }
+          if (it % 60 === 0) { setMsg(`Suavizando… ${Math.round((100 * it) / 300)}%`); await tick(); }
+        }
+        // muestreo uniforme por avance articular (máx. |Δ|)
+        const cum = [0]; for (let i = 1; i < P.length; i++) cum.push(cum[i - 1] + Math.max(0, ...[0, 1, 2, 3].map((k) => Math.abs(P[i][k] - P[i - 1][k]))));
+        const M = 120, traj = [];
+        for (let m = 0; m <= M; m++) {
+          const s = (cum[cum.length - 1] * m) / M; let i = 1; while (i < cum.length - 1 && cum[i] < s) i++;
+          const u = cum[i] - cum[i - 1] > 1e-9 ? (s - cum[i - 1]) / (cum[i] - cum[i - 1]) : 0;
+          traj.push([0, 1, 2, 3].map((k) => P[i - 1][k] + Math.min(1, Math.max(0, u)) * (P[i][k] - P[i - 1][k])));
+        }
+        // métricas
+        let len = 0, minc = 999, prevE = null; const rot = [0, 0, 0, 0], tauPk = [0, 0, 0, 0];
+        traj.forEach((r, m) => { const e = planEval(r, true); if (!e) return; minc = Math.min(minc, e.c); e.tau.forEach((t, i) => (tauPk[i] = Math.max(tauPk[i], t))); if (prevE) { len += Math.hypot(e.x - prevE.x, e.y - prevE.y); for (let k = 0; k < 4; k++) rot[k] += Math.abs(r[k] - traj[m - 1][k]); } prevE = e; });
+        return { ok: true, traj, goal, len, rot, minc, tauPk, nodes: N, ms: performance.now() - t0, wp: P.length };
+      }
+      window.__planPose = (t) => {
+        const tr = PLAN.traj; if (!tr) return getPoseAtT.__nominal ? getPoseAtT.__nominal(t) : { x3: 0, y3: 0, theta: 0, alpha: 90, tilt: 0 };
+        const s = t * t * (3 - 2 * t) * (tr.length - 1), i = Math.min(tr.length - 2, Math.floor(s)), u = s - i;
+        return rToPose([0, 1, 2, 3].map((k) => tr[i][k] + u * (tr[i + 1][k] - tr[i][k])));
+      };
+      function setPlanUse(on) {
+        PLAN.use = !!(on && PLAN.traj); window.__planUse = PLAN.use; window.__planId = PLAN.use ? PLAN.id : 0;
+        const c = document.getElementById('planUse'); if (c) c.checked = PLAN.use;
+        poseMode = 'param';
+        computeTrajectoryStressEnvelope(); update3DTrajectoryCurve();
+      }
+      let obsLastTxt = '';
+      window.__obsLive = (st) => {
+        const el = document.getElementById('obsLive'); if (!el) return;
+        const c = obsClear(st), txt = !OBS.enabled ? 'obstáculo desactivado' : `holgura al obstáculo: ${c.toFixed(1).replace('.', ',')} cm ${c < OBS.margin ? '⚠ < margen' : '✓'}`;
+        if (txt !== obsLastTxt) { obsLastTxt = txt; el.textContent = txt; el.className = 'font-bold ' + (!OBS.enabled ? 'text-slate-400' : c < OBS.margin ? 'text-rose-400' : 'text-emerald-400'); }
+      };
+      function planUpdateInfo() {
+        const el = document.getElementById('planInfo'); if (!el) return;
+        const nr = nominalReport();
+        let h = `<div>Trayectoria de la ruta actual: holgura mín. ${nr.minc > 900 ? '—' : nr.minc.toFixed(1).replace('.', ',')} cm · ${nr.bad > 0 ? `<span class="text-rose-400 font-bold">choca/invade margen en ${nr.bad}% del recorrido</span>` : '<span class="text-emerald-400 font-bold">libre</span>'}</div>`;
+        const I = PLAN.info;
+        if (I && I.ok) {
+          const f = (v, d = 1) => v.toFixed(d).replace('.', ',');
+          const stale = PLAN.key !== obsKey() ? '<div class="text-amber-300 font-bold">⚠ Obstáculo/parámetros cambiados: recalcula.</div>' : '';
+          h += stale + `<div class="mt-1 text-sky-300 font-bold">Trayectoria calculada (${{ corto: 'más corta', giro: 'menos giro', par: 'menos par' }[I.goal]})</div>` +
+            `<div>Recorrido de P3: ${f(I.len)} cm · holgura mín.: ${f(I.minc)} cm · ${I.wp} puntos de paso</div>` +
+            `<div>Giro total: θ0 ${f(I.rot[0], 0)}° · θ1 ${f(I.rot[1], 0)}° · θ2 ${f(I.rot[2], 0)}° · θ3 ${f(I.rot[3], 0)}° (Σ ${f(I.rot[0] + I.rot[1] + I.rot[2] + I.rot[3], 0)}°)</div>` +
+            `<div>Par estático pico: P0 ${f(I.tauPk[0], 2)} · P1 ${f(I.tauPk[1], 2)} · P2 ${f(I.tauPk[2], 2)} · P3 ${f(I.tauPk[3], 2)} N·m</div>` +
+            `<div class="text-slate-500">${I.nodes} configuraciones · ${f(I.ms / 1000)} s de cálculo</div>`;
+        } else if (I) h += `<div class="mt-1 text-rose-400 font-bold">${I.msg}</div>`;
+        el.innerHTML = h;
+      }
+      window.__planBind = () => {
+        if (window.__planBound) return; window.__planBound = true;
+        const num = (id, k, min) => { const el = document.getElementById(id); el.value = OBS[k]; el.addEventListener('input', () => { const v = parseFloat(el.value); if (isFinite(v) && v >= min) { OBS[k] = v; rebuildObsMesh(); planUpdateInfo(); } }); };
+        num('obsX', 'x', -1e4); num('obsZ', 'z', -1e4); num('obsSize', 'size', 2); num('obsH', 'h', 10); num('obsMargin', 'margin', 0);
+        const en = document.getElementById('obsEn'); en.checked = OBS.enabled; en.addEventListener('change', () => { OBS.enabled = en.checked; rebuildObsMesh(); planUpdateInfo(); });
+        document.getElementById('planGoal').addEventListener('change', (e) => (PLAN.goal = e.target.value));
+        document.getElementById('planUse').addEventListener('change', (e) => setPlanUse(e.target.checked));
+        document.getElementById('planBtn').addEventListener('click', async () => {
+          if (PLAN.busy) return; PLAN.busy = true;
+          const msg = document.getElementById('planMsg'), btn = document.getElementById('planBtn'); btn.disabled = true;
+          try {
+            const wasUse = PLAN.use; window.__planUse = false;
+            const res = await planRun(PLAN.goal, (m) => (msg.textContent = m));
+            PLAN.info = res; PLAN.key = obsKey();
+            if (res.ok) { PLAN.traj = res.traj; PLAN.id++; setPlanUse(true); msg.textContent = 'Listo: trayectoria activa (pulsa ▶ para verla).'; }
+            else { PLAN.traj = null; setPlanUse(false); msg.textContent = 'Sin solución.'; }
+          } catch (e) { console.warn('plan', e); msg.textContent = 'Error: ' + e.message; window.__planUse = PLAN.use; }
+          btn.disabled = false; PLAN.busy = false; planUpdateInfo();
+        });
+        document.getElementById('planCsv').addEventListener('click', () => {
+          if (!PLAN.traj) return; let csv = 't;th0;th1;th2;th3(alpha-90);holgura_cm\n;';
+          csv = 't;th0;th1;th2;th3;holgura_cm\n';
+          PLAN.traj.forEach((r, m) => { const e = planEval(r, false); csv += [(m / (PLAN.traj.length - 1)).toFixed(4), r[0].toFixed(2), r[1].toFixed(2), r[2].toFixed(2), (r[3] - 90).toFixed(2), e ? e.c.toFixed(1) : ''].join(';') + '\n'; });
+          const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = 'trayectoria_evitando_obstaculo.csv'; a.click();
+        });
+        rebuildObsMesh(); planUpdateInfo();
+      };
+      window.__planDebug = { planFK, stateToR, planEval, planRun, OBS, PLAN, nominalPoses, solveKinematics, getPoseAtT };
 
       function drawMomentDiagram(mMax, rzTotal) {
         const c = document.getElementById('diagramCanvas');
@@ -6768,7 +7073,7 @@ const PHOTO_DATA = {
       // =========================================================================
       function switchTab(tabNum) {
         activeTab = tabNum;
-        [1, 2, 3, 4].forEach((n) => {
+        [1, 2, 3, 4, 5].forEach((n) => {
           const btn = document.getElementById(`tab${n}Btn`);
           const panel = document.getElementById(`tab${n}Panel`);
           if (n === tabNum) {
@@ -6790,7 +7095,8 @@ const PHOTO_DATA = {
         update3DTrajectoryCurve();
       }
 
-      [1, 2, 3, 4].forEach((n) => document.getElementById(`tab${n}Btn`).addEventListener('click', () => switchTab(n)));
+      [1, 2, 3, 4, 5].forEach((n) => document.getElementById(`tab${n}Btn`).addEventListener('click', () => switchTab(n)));
+      window.__planBind();
 
       const CAM_PRESETS = {
         salon: { pos: [220, 172, 315], target: [155, 100, 75] },
@@ -8472,6 +8778,7 @@ const PHOTO_DATA = {
         const allowPivot = poseMode !== 'free' || (poseMode === 'free' && miniDragTarget !== 'p2');
         const state = solveKinematics(targetPose, { allowAutoPivotAlpha: allowPivot });
         lastComputedState = state;
+        if (window.__obsLive) window.__obsLive(state);
         if (!state.hasAnyCollision) lastValidFreePose = { ...state.pose };
 
         if (poseMode === 'free') {
