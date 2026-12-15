@@ -692,7 +692,8 @@
           </div>
           <div id="mapMsg" class="text-[10px] font-mono-tech text-slate-500"></div>
           <canvas id="mapCanvas" class="w-full rounded bg-slate-950 cursor-crosshair"></canvas>
-          <div class="flex gap-2 text-[9.5px] font-mono-tech text-slate-400 flex-wrap"><span><b style="color:#4ade80">■</b> con solución</span><span><b style="color:#ef4444">■</b> pose inicial invadida</span><span><b style="color:#f59e0b">■</b> camino bloqueado</span><span><b style="color:#9ca3af">■</b> sin pose final</span></div>
+          <div class="flex gap-2 text-[9.5px] font-mono-tech text-slate-400 flex-wrap"><span><b style="color:#4ade80">■</b> con solución</span><span><b style="color:#ef4444">■</b> pose inicial invadida</span><span><b style="color:#f59e0b">■</b> camino bloqueado</span><span><b style="color:#9ca3af">■</b> sin pose final</span><span><b style="color:#f59e0b">▭</b> nicho de la TV</span><span><b style="color:#3b82f6">▭</b> área de influencia (barrido de TV y brazos)</span><span><b style="color:#22d3ee">▭</b> TV final</span><span><b style="color:#e2e8f0">┅</b> TV replegada</span></div>
+          <div class="text-[9.5px] text-slate-500 font-mono-tech">Área de influencia = zona barrida por la TV y los brazos en la trayectoria activa (la ruta actual si no hay una calculada). El nicho y la TV también se marcan en el suelo del visor 3D.</div>
           <div id="mapInfo" class="text-[10px] font-mono-tech text-slate-300 leading-relaxed"></div>
         </div>
       </div>
@@ -6827,11 +6828,11 @@ const PHOTO_DATA = {
         PLAN.use = !!(on && PLAN.traj); window.__planUse = PLAN.use; window.__planId = PLAN.use ? PLAN.id : 0;
         const c = document.getElementById('planUse'); if (c) c.checked = PLAN.use;
         poseMode = 'param';
-        computeTrajectoryStressEnvelope(); update3DTrajectoryCurve();
+        computeTrajectoryStressEnvelope(); update3DTrajectoryCurve(); if (window.__mapRefresh) window.__mapRefresh();
       }
       let obsLastTxt = '';
       window.__obsLive = (st) => {
-        obsGroup.visible = obsOn(); mapGroup.visible = !!(MAP.data && MAP.show && activeTab === 5 && !MAP.busy);
+        obsGroup.visible = obsOn(); mapGroup.visible = !!(MAP.data && MAP.show && activeTab === 5 && !MAP.busy); refGroup.visible = !!(MAP.show && activeTab === 5);
         const el = document.getElementById('obsLive'); if (!el) return;
         const c = obsClear(st), txt = !obsOn() ? 'obstáculo desactivado' : `holgura al obstáculo: ${c.toFixed(1).replace('.', ',')} cm ${c < OBS.margin ? '⚠ < margen' : '✓'}`;
         if (txt !== obsLastTxt) { obsLastTxt = txt; el.textContent = txt; el.className = 'font-bold ' + (!obsOn() ? 'text-slate-400' : c < OBS.margin ? 'text-rose-400' : 'text-emerald-400'); }
@@ -6908,21 +6909,86 @@ const PHOTO_DATA = {
           m.rotation.x = -Math.PI / 2; m.position.set(c.x, 0.9, c.z); mapGroup.add(m);
         });
       }
+      // ---------- referencias del mapa: nicho, TV replegada/final y área de influencia (barrido de TV y brazos) ----------
+      const REFS = { key: '', d: null };
+      function mapRefs() {
+        const key = JSON.stringify([window.__planUse ? window.__planId : 0, params, hw.L1, hw.L2, hw.L3, hw.tvW, hw.tvD, hw.nicheW, hw.wallD, poseMode]);
+        if (REFS.key === key && REFS.d) return REFS.d;
+        const sw = [], N = 40;
+        for (let i = 0; i <= N; i++) { const st = solveKinematics(getPoseAtT(i / N), { allowAutoPivotAlpha: true }); sw.push({ tv: st.corners.map((c) => ({ x: c.x, y: c.y })), P: [st.P0, st.P1, st.P2, st.P3].map((q) => ({ x: q.x, y: q.y })), ud: { x: st.ud.x, y: st.ud.y }, P3: { x: st.P3.x, y: st.P3.y } }); }
+        let x0 = -12, x1 = hw.nicheW, z0 = -4, z1 = hw.wallD;
+        sw.forEach((s) => s.tv.forEach((c) => { x0 = Math.min(x0, c.x); x1 = Math.max(x1, c.x); z1 = Math.max(z1, c.y); }));
+        REFS.d = { sw, bbox: { x0, x1, z0, z1 } }; REFS.key = key; return REFS.d;
+      }
       function drawMap() {
         const cv = document.getElementById('mapCanvas'), D = MAP.data; if (!cv) return;
-        const W = 320, cfg = D ? D.cfg : { x0: 0, x1: 130, z0: 20, z1: 120, step: 10 };
-        const sx = (W - 30) / (cfg.x1 - cfg.x0 + cfg.step), H = Math.round(sx * (cfg.z1 - cfg.z0 + cfg.step) + 24);
+        const cfg = D ? D.cfg : { x0: 0, x1: 130, z0: 20, z1: 120, step: 10 }, R = mapRefs();
+        const ext = { x0: Math.min(cfg.x0 - cfg.step / 2, R.bbox.x0) - 4, x1: Math.max(cfg.x1 + cfg.step / 2, R.bbox.x1) + 4, z0: Math.min(cfg.z0 - cfg.step / 2, R.bbox.z0) - 2, z1: Math.max(cfg.z1 + cfg.step / 2, R.bbox.z1) + 4 };
+        const W = 480, ox = 34, sx = (W - ox - 8) / (ext.x1 - ext.x0), H = Math.round(sx * (ext.z1 - ext.z0) + 30);
         cv.width = W; cv.height = H; const ctx = cv.getContext('2d');
+        const X = (x) => ox + (x - ext.x0) * sx, Z = (z) => H - 22 - (z - ext.z0) * sx;
         ctx.fillStyle = '#0b1220'; ctx.fillRect(0, 0, W, H);
-        const X = (x) => 26 + (x - cfg.x0 + cfg.step / 2) * sx, Z = (z) => H - 18 - (z - cfg.z0 + cfg.step / 2) * sx;
-        if (D) D.cells.forEach((c) => { const col = MAPCOL[c.t]; ctx.fillStyle = `rgb(${col[0]},${col[1]},${col[2]})`; ctx.fillRect(X(c.x - cfg.step / 2) + 0.5, Z(c.z + cfg.step / 2) + 0.5, cfg.step * sx - 1, cfg.step * sx - 1); });
-        ctx.strokeStyle = '#64748b'; ctx.lineWidth = 1; ctx.setLineDash([3, 3]);
-        const hx0 = X(0), hx1 = X(hw.nicheW), hz0 = Z(0), hz1 = Z(hw.wallD); ctx.strokeRect(hx0, hz1, hx1 - hx0, hz0 - hz1); ctx.setLineDash([]);
-        ctx.fillStyle = '#94a3b8'; ctx.font = '9px monospace'; ctx.textAlign = 'center';
-        for (let x = Math.ceil(cfg.x0 / 20) * 20; x <= cfg.x1; x += 20) ctx.fillText(String(x), X(x), H - 6);
-        ctx.textAlign = 'right'; for (let z = Math.ceil(cfg.z0 / 20) * 20; z <= cfg.z1; z += 20) ctx.fillText(String(z), 22, Z(z) + 3);
-        ctx.strokeStyle = '#2563eb'; ctx.lineWidth = 2; const h = OBS.size / 2; ctx.strokeRect(X(OBS.x - h), Z(OBS.z + h), OBS.size * sx, OBS.size * sx);
-        cv.__map = { X0: cfg.x0 - cfg.step / 2, sx, ox: 26, H, cfg };
+        // paredes: trasera (z<0) y lateral izquierda (x<0)
+        ctx.fillStyle = '#475569'; ctx.fillRect(X(ext.x0), Z(0), (ext.x1 - ext.x0) * sx + 8, Math.max(3, (Z(ext.z0) - Z(0))));
+        ctx.fillRect(X(ext.x0), Z(ext.z1), (X(0) - X(ext.x0)), Z(0) - Z(ext.z1));
+        // celdas del mapa
+        if (D) D.cells.forEach((c) => { const col = MAPCOL[c.t]; ctx.fillStyle = `rgba(${col[0]},${col[1]},${col[2]},0.85)`; ctx.fillRect(X(c.x - cfg.step / 2) + 0.5, Z(c.z + cfg.step / 2) + 0.5, cfg.step * sx - 1, cfg.step * sx - 1); });
+        // área de influencia: unión de la TV en cada instante de la trayectoria + barrido de brazos
+        ctx.fillStyle = 'rgba(37,99,235,0.06)'; ctx.strokeStyle = 'rgba(96,165,250,0.18)'; ctx.lineWidth = 0.6;
+        R.sw.forEach((s) => { ctx.beginPath(); s.tv.forEach((c, i) => (i ? ctx.lineTo(X(c.x), Z(c.y)) : ctx.moveTo(X(c.x), Z(c.y)))); ctx.closePath(); ctx.fill(); ctx.stroke(); });
+        ctx.strokeStyle = 'rgba(30,64,175,0.45)'; ctx.lineWidth = 1;
+        R.sw.forEach((s, k) => { if (k % 8) return; ctx.beginPath(); s.P.forEach((q, i) => (i ? ctx.lineTo(X(q.x), Z(q.y)) : ctx.moveTo(X(q.x), Z(q.y)))); ctx.stroke(); });
+        ctx.strokeStyle = '#1d4ed8'; ctx.lineWidth = 1.6; ctx.beginPath(); R.sw.forEach((s, i) => (i ? ctx.lineTo(X(s.P3.x), Z(s.P3.y)) : ctx.moveTo(X(s.P3.x), Z(s.P3.y)))); ctx.stroke();
+        // nicho del televisor
+        const nx0 = X(0), nx1 = X(hw.nicheW), nz0 = Z(0), nz1 = Z(hw.wallD);
+        ctx.fillStyle = 'rgba(120,53,15,0.55)'; ctx.fillRect(nx0, nz1, nx1 - nx0, nz0 - nz1);
+        ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 2; ctx.strokeRect(nx0, nz1, nx1 - nx0, nz0 - nz1);
+        ctx.fillStyle = '#fde68a'; ctx.font = 'bold 10px monospace'; ctx.textAlign = 'center'; ctx.fillText(`NICHO TV ${hw.nicheW.toFixed(0)}×${hw.wallD.toFixed(0)} cm`, (nx0 + nx1) / 2, (nz0 + nz1) / 2 + 3);
+        // TV replegada (inicio) y TV final con flecha hacia los sofás
+        const poly = (tv, st, dash, lw) => { ctx.setLineDash(dash); ctx.strokeStyle = st; ctx.lineWidth = lw; ctx.beginPath(); tv.forEach((c, i) => (i ? ctx.lineTo(X(c.x), Z(c.y)) : ctx.moveTo(X(c.x), Z(c.y)))); ctx.closePath(); ctx.stroke(); ctx.setLineDash([]); };
+        const s0 = R.sw[0], s1 = R.sw[R.sw.length - 1];
+        poly(s0.tv, '#e2e8f0', [4, 3], 1.4); poly(s1.tv, '#22d3ee', [], 2.2);
+        const cxF = (s1.tv[0].x + s1.tv[1].x) / 2 + s1.ud.x * hw.tvD, czF = (s1.tv[0].y + s1.tv[1].y) / 2 + s1.ud.y * hw.tvD;
+        ctx.strokeStyle = '#22d3ee'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(X(cxF), Z(czF)); ctx.lineTo(X(cxF + s1.ud.x * 28), Z(czF + s1.ud.y * 28)); ctx.stroke();
+        ctx.fillStyle = '#22d3ee'; ctx.textAlign = 'left'; ctx.fillText('TV final → pantalla', X(cxF + s1.ud.x * 28) + 4, Z(czF + s1.ud.y * 28));
+        ctx.fillStyle = '#e2e8f0'; ctx.textAlign = 'right'; ctx.fillText('TV replegada', X(Math.max(...s0.tv.map((c) => c.x))) - 3, Z(Math.max(...s0.tv.map((c) => c.y))) - 3); ctx.textAlign = 'left';
+        // anclaje P0
+        ctx.fillStyle = '#f43f5e'; ctx.beginPath(); ctx.arc(X(s0.P[0].x), Z(s0.P[0].y), 3, 0, 7); ctx.fill(); ctx.fillText('P0', X(s0.P[0].x) + 5, Z(s0.P[0].y) + 3);
+        // ejes y rótulos
+        ctx.fillStyle = '#94a3b8'; ctx.font = '10px monospace'; ctx.textAlign = 'center';
+        for (let x = Math.ceil(ext.x0 / 20) * 20; x <= ext.x1; x += 20) { ctx.fillText(String(x), X(x), H - 12); ctx.fillStyle = 'rgba(148,163,184,0.12)'; ctx.fillRect(X(x), Z(ext.z1), 1, Z(ext.z0) - Z(ext.z1)); ctx.fillStyle = '#94a3b8'; }
+        ctx.textAlign = 'right'; for (let z = Math.ceil(ext.z0 / 20) * 20; z <= ext.z1; z += 20) { ctx.fillText(String(z), ox - 4, Z(z) + 3); ctx.fillStyle = 'rgba(148,163,184,0.12)'; ctx.fillRect(X(ext.x0), Z(z), (ext.x1 - ext.x0) * sx, 1); ctx.fillStyle = '#94a3b8'; }
+        ctx.textAlign = 'center'; ctx.fillText('X (cm) → interior del salón', W / 2, H - 1);
+        ctx.save(); ctx.translate(9, H / 2); ctx.rotate(-Math.PI / 2); ctx.fillText('Z (cm) → hacia los sofás', 0, 0); ctx.restore();
+        ctx.textAlign = 'left'; ctx.fillStyle = '#cbd5e1'; ctx.fillText('pared trasera', X(ext.x0) + 4, Z(0) + 11); ctx.save(); ctx.translate(X(ext.x0) + 9, Z(ext.z1) + 4); ctx.rotate(Math.PI / 2); ctx.fillText('pared / ventana', 0, 0); ctx.restore();
+        // obstáculo actual y su margen
+        ctx.setLineDash([3, 2]); ctx.strokeStyle = '#f87171'; ctx.lineWidth = 1; const hm = OBS.size / 2 + OBS.margin; ctx.strokeRect(X(OBS.x - hm), Z(OBS.z + hm), 2 * hm * sx, 2 * hm * sx); ctx.setLineDash([]);
+        ctx.strokeStyle = '#2563eb'; ctx.lineWidth = 2.2; const h = OBS.size / 2; ctx.strokeRect(X(OBS.x - h), Z(OBS.z + h), OBS.size * sx, OBS.size * sx);
+        ctx.fillStyle = 'rgba(37,99,235,0.35)'; ctx.fillRect(X(OBS.x - h), Z(OBS.z + h), OBS.size * sx, OBS.size * sx);
+        cv.__map = { ext, sx, ox, H };
+      }
+      const refGroup = new THREE.Group(); scene.add(refGroup);
+      function labelSprite(txt, color) {
+        const c = document.createElement('canvas'); c.width = 256; c.height = 48; const g = c.getContext('2d');
+        g.font = 'bold 21px monospace'; g.fillStyle = 'rgba(15,23,42,0.75)'; g.fillRect(0, 0, 256, 48); g.fillStyle = color; g.textAlign = 'center'; g.fillText(txt, 128, 33);
+        const t = new THREE.CanvasTexture(c); const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthTest: false }));
+        s.scale.set(48, 9, 1); return s;
+      }
+      function rebuildRefMesh() {
+        clearGroup(refGroup);
+        const R = mapRefs();
+        const edge = (pts, col, y) => { const g = new THREE.BufferGeometry().setFromPoints(pts.map((q) => new THREE.Vector3(q.x, y, q.y)).concat([new THREE.Vector3(pts[0].x, y, pts[0].y)])); const l = new THREE.Line(g, new THREE.LineBasicMaterial({ color: col, depthTest: false })); l.renderOrder = 5; return l; };
+        const nic = [{ x: 0, y: 0 }, { x: hw.nicheW, y: 0 }, { x: hw.nicheW, y: hw.wallD }, { x: 0, y: hw.wallD }];
+        const nf = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(nic.map((q) => new THREE.Vector2(q.x, q.y)))), new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false }));
+        nf.rotation.x = Math.PI / 2; nf.position.y = 1.1; refGroup.add(nf);   // Shape(x,y) -> plano XZ (y del Shape = +z)
+        refGroup.add(edge(nic, 0xf59e0b, 1.3));
+        R.sw.forEach((s, i) => { if (i % 2) return; const f = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(s.tv.map((q) => new THREE.Vector2(q.x, q.y)))), new THREE.MeshBasicMaterial({ color: 0x2563eb, transparent: true, opacity: 0.07, side: THREE.DoubleSide, depthWrite: false })); f.rotation.x = Math.PI / 2; f.position.y = 0.8; refGroup.add(f); });
+        const tr = new THREE.Line(new THREE.BufferGeometry().setFromPoints(R.sw.map((s) => new THREE.Vector3(s.P3.x, 1.5, s.P3.y))), new THREE.LineBasicMaterial({ color: 0x1d4ed8, depthTest: false })); tr.renderOrder = 5; refGroup.add(tr);
+        refGroup.add(edge(R.sw[0].tv, 0xe2e8f0, 1.4)); refGroup.add(edge(R.sw[R.sw.length - 1].tv, 0x22d3ee, 1.6));
+        const l1 = labelSprite('NICHO DE LA TV', '#fde68a'); l1.position.set(hw.nicheW / 2, 14, hw.wallD / 2); refGroup.add(l1);
+        const sl = R.sw[R.sw.length - 1], l2 = labelSprite('TV FINAL', '#22d3ee'); l2.position.set(sl.P3.x, 14, sl.P3.y); refGroup.add(l2);
+        const l3 = labelSprite('ÁREA DE INFLUENCIA', '#93c5fd'); l3.position.set(R.bbox.x1 - 30, 14, R.bbox.z1 + 8); refGroup.add(l3);
+        REFS.mesh = REFS.key;
       }
       function mapInfoText() {
         const D = MAP.data; if (!D) return '';
@@ -6935,7 +7001,11 @@ const PHOTO_DATA = {
         if (MAP.key !== mapKey()) h += '<div class="text-amber-300 font-bold">⚠ Parámetros cambiados desde el cálculo: recalcula el mapa.</div>';
         return h + '<div class="text-slate-500">Centro del obstáculo (cm). Clic en el mapa = mover el obstáculo ahí. Bordes ±½ paso; la búsqueda es por muestreo.</div>';
       }
-      function mapRefresh() { drawMap(); const el = document.getElementById('mapInfo'); if (el) el.innerHTML = mapInfoText(); mapGroup.visible = !!(MAP.data && MAP.show && activeTab === 5); }
+      function mapRefresh() {
+        drawMap(); const el = document.getElementById('mapInfo'); if (el) el.innerHTML = mapInfoText();
+        mapRefs(); if (REFS.mesh !== REFS.key) rebuildRefMesh();
+        mapGroup.visible = !!(MAP.data && MAP.show && activeTab === 5); refGroup.visible = !!(MAP.show && activeTab === 5);
+      }
       async function mapRun() {
         if (MAP.busy) return; MAP.busy = true; MAP.cancel = false;
         const msg = document.getElementById('mapMsg'), btn = document.getElementById('mapBtn'); btn.disabled = true;
@@ -6962,6 +7032,7 @@ const PHOTO_DATA = {
         OBS.x = saved.x; OBS.z = saved.z; OBS.enabled = saved.en; PLAN.seed = 0; window.__planUse = wasUse;
         MAP.key = mapKey(); rebuildMapMesh(); rebuildObsMesh(); mapRefresh(); btn.disabled = false; MAP.busy = false;
       }
+      window.__mapRefresh = () => mapRefresh();
       window.__mapBind = () => {
         if (window.__mapBound) return; window.__mapBound = true;
         document.getElementById('mapBtn').addEventListener('click', mapRun);
@@ -6971,7 +7042,7 @@ const PHOTO_DATA = {
         const cv = document.getElementById('mapCanvas');
         cv.addEventListener('click', (e) => {
           const m = cv.__map; if (!m) return; const r = cv.getBoundingClientRect(), px = ((e.clientX - r.left) * cv.width) / r.width, py = ((e.clientY - r.top) * cv.height) / r.height;
-          const x = m.cfg.x0 - m.cfg.step / 2 + (px - m.ox) / m.sx, z = m.cfg.z0 - m.cfg.step / 2 + (m.H - 18 - py) / m.sx;
+          const x = m.ext.x0 + (px - m.ox) / m.sx, z = m.ext.z0 + (m.H - 22 - py) / m.sx;
           OBS.x = Math.round(x); OBS.z = Math.round(z); document.getElementById('obsX').value = OBS.x; document.getElementById('obsZ').value = OBS.z; rebuildObsMesh(); planUpdateInfo(); mapRefresh();
         });
         mapRefresh();
@@ -7005,7 +7076,7 @@ const PHOTO_DATA = {
         const adv = document.getElementById('planAdv'); adv.value = PLAN.adv; adv.addEventListener('input', () => { const v = parseFloat(adv.value); if (isFinite(v) && v >= 0) PLAN.adv = v; });
         rebuildObsMesh(); planUpdateInfo();
       };
-      window.__planDebug = { FINAL_CACHE, MAP, mapRun, planExportJSON, planExportC, planSeries, planImport, trajMetrics, viewMetrics, planFK, stateToR, planEval, planRun, OBS, PLAN, nominalPoses, solveKinematics, getPoseAtT };
+      window.__planDebug = { refGroup, mapRefs, FINAL_CACHE, MAP, mapRun, planExportJSON, planExportC, planSeries, planImport, trajMetrics, viewMetrics, planFK, stateToR, planEval, planRun, OBS, PLAN, nominalPoses, solveKinematics, getPoseAtT };
 
       function drawMomentDiagram(mMax, rzTotal) {
         const c = document.getElementById('diagramCanvas');
