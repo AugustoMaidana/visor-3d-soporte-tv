@@ -6556,7 +6556,10 @@ const PHOTO_DATA = {
       const obsGroup = new THREE.Group();
       scene.add(obsGroup);
       const obsPoly = (m) => { const h = OBS.size / 2 + (m || 0); return [{ x: OBS.x - h, y: OBS.z - h }, { x: OBS.x + h, y: OBS.z - h }, { x: OBS.x + h, y: OBS.z + h }, { x: OBS.x - h, y: OBS.z + h }]; };
-      const obsKey = () => JSON.stringify([OBS.x, OBS.z, OBS.size, OBS.margin, OBS.enabled, PLAN.final, PLAN.adv, PLAN.tol, params, hw.L1, hw.L2, hw.L3, hw.tvW, hw.tvD, hw.mountWall]);
+      // Altura: el obstáculo solo interfiere si su tope + margen alcanza la parte más baja del conjunto (base de la TV) o la altura de las barras (zVesa).
+      const tvBottomY = () => params.zVesa + (hw.vesaOffZ || 0) - hw.tvH / 2, barBottomY = () => params.zVesa - 1.5;
+      const obsHitsTV = () => OBS.h + OBS.margin > tvBottomY(), obsHitsBars = () => OBS.h + OBS.margin > barBottomY();
+      const obsKey = () => JSON.stringify([OBS.x, OBS.z, OBS.size, OBS.h, OBS.margin, OBS.enabled, PLAN.final, PLAN.adv, PLAN.tol, params, hw.L1, hw.L2, hw.L3, hw.tvW, hw.tvD, hw.mountWall]);
       function rebuildObsMesh() {
         clearGroup(obsGroup);
         const g = new THREE.BoxGeometry(OBS.size, OBS.h, OBS.size);
@@ -6573,9 +6576,9 @@ const PHOTO_DATA = {
       function obsClear(st) {
         if (!obsOn()) return 999;
         const poly = obsPoly(0);
-        let c = satPolygonsSignedDist(st.corners, poly);
-        const segs = [[st.P0, st.P1], [st.P1, st.P2], [st.P2, st.P3]];
-        for (const s of segs) c = Math.min(c, segmentToPolygonDist(s[0], s[1], poly) - 1.2);
+        let c = 999;
+        if (obsHitsTV()) c = satPolygonsSignedDist(st.corners, poly);
+        if (obsHitsBars()) { const segs = [[st.P0, st.P1], [st.P1, st.P2], [st.P2, st.P3]]; for (const s of segs) c = Math.min(c, segmentToPolygonDist(s[0], s[1], poly) - 1.2); }
         return c;
       }
       window.__drawObs = (ctx, tx, ty, scale) => {
@@ -6610,7 +6613,7 @@ const PHOTO_DATA = {
         if (r[3] < 10 || r[3] > 170) return null;
         const f = planFK(r), n = wallN(), P0 = f.P0;
         for (const P of [f.P1, f.P2, f.P3]) { if ((P.x - P0.x) * n.x + (P.y - P0.y) * n.y < -0.5 || P.y < 0.5) return null; }
-        if (obsOn()) {
+        if (obsOn() && obsHitsBars()) {
           const poly = obsPoly(0), lim = OBS.margin + 1.2;
           if (segmentToPolygonDist(f.P0, f.P1, poly) < lim || segmentToPolygonDist(f.P1, f.P2, poly) < lim || segmentToPolygonDist(f.P2, f.P3, poly) < lim) return null;
         }
@@ -6842,7 +6845,7 @@ const PHOTO_DATA = {
         obsGroup.visible = obsOn(); mapGroup.visible = !!(MAP.data && MAP.show && activeTab === 5 && !MAP.busy); refGroup.visible = !!(MAP.show && activeTab === 5);
         { const ck = document.getElementById('keepShow'); KEEP.show = !ck || ck.checked; if (keepGroup.userData.key !== [hw.nicheW, KEEP.zClear, KEEP.xMargin].join()) rebuildKeepMesh(); keepGroup.visible = KEEP.show && activeTab === 5; }
         const el = document.getElementById('obsLive'); if (!el) return;
-        const c = obsClear(st), txt = !obsOn() ? 'obstáculo desactivado' : `holgura al obstáculo: ${c.toFixed(1).replace('.', ',')} cm ${c < OBS.margin ? '⚠ < margen' : '✓'}${obsOn() && keepHit() ? ' · ⚠ dentro de la zona libre' : ''}`;
+        const c = obsClear(st), txt = !obsOn() ? 'obstáculo desactivado' : `holgura al obstáculo: ${c > 900 ? `— (tope ${OBS.h} cm + margen < base de la TV ${tvBottomY().toFixed(1).replace('.', ',')} cm: no interfiere)` : c.toFixed(1).replace('.', ',') + ' cm'} ${c < OBS.margin ? '⚠ < margen' : '✓'}${obsOn() && keepHit() ? ' · ⚠ dentro de la zona libre' : ''}`;
         if (txt !== obsLastTxt) { obsLastTxt = txt; el.textContent = txt; el.className = 'font-bold ' + (!obsOn() ? 'text-slate-400' : c < OBS.margin || keepHit() ? 'text-rose-400' : 'text-emerald-400'); }
       };
       function planUpdateInfo() {
@@ -6934,7 +6937,7 @@ const PHOTO_DATA = {
       // debe quedar a ≥ 70 cm de la pared del fondo. En X se extiende hasta el borde del nicho + 25 cm de margen.
       const KEEP = { show: true, zClear: 70, xMargin: 25 };
       const keepRect = () => ({ x0: -10, x1: hw.nicheW + KEEP.xMargin, z0: 0, z1: KEEP.zClear });
-      const keepHit = () => { const k = keepRect(), h = OBS.size / 2; return OBS.x + h > k.x0 && OBS.x - h < k.x1 && OBS.z - h < k.z1; };
+      const keepHit = () => { if (!obsHitsTV()) return false; const k = keepRect(), h = OBS.size / 2; return OBS.x + h > k.x0 && OBS.x - h < k.x1 && OBS.z - h < k.z1; };
       const keepGroup = new THREE.Group(); scene.add(keepGroup);
       function rebuildKeepMesh() {
         clearGroup(keepGroup); const k = keepRect();
