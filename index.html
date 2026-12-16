@@ -697,6 +697,17 @@
           <div class="flex gap-2 text-[9.5px] font-mono-tech text-slate-400 flex-wrap"><span><b style="color:#4ade80">■</b> con solución</span><span><b style="color:#ef4444">■</b> pose inicial invadida</span><span><b style="color:#f59e0b">■</b> camino bloqueado</span><span><b style="color:#9ca3af">■</b> sin pose final</span><span><b style="color:#f59e0b">▭</b> nicho de la TV</span><span><b style="color:#3b82f6">▭</b> área de influencia (barrido de TV y brazos)</span><span><b style="color:#22d3ee">▭</b> TV final</span><span><b style="color:#e2e8f0">┅</b> TV replegada</span></div>
           <div class="text-[9.5px] text-slate-500 font-mono-tech">Área de influencia = zona barrida por la TV y los brazos en la trayectoria activa (la ruta actual si no hay una calculada). El nicho y la TV también se marcan en el suelo del visor 3D.</div>
           <div id="mapInfo" class="text-[10px] font-mono-tech text-slate-300 leading-relaxed"></div>
+          <div class="rounded-lg border border-rose-500/40 bg-rose-950/20 p-2 space-y-1">
+            <div class="flex items-center justify-between gap-2"><span class="text-[11px] font-bold text-rose-300">Zona libre recomendada (no obstruir)</span>
+              <label class="flex items-center gap-1 text-[10px] font-mono-tech text-slate-300"><input id="keepShow" type="checkbox" checked> Ver en 3D</label></div>
+            <div class="text-[10px] font-mono-tech text-slate-300 leading-relaxed">Rectángulo delante del nicho: X −10…122 cm × Z 0…70 cm. Se deduce de los mapas (obstáculos de 5–110 cm, márgenes de 5–25 cm): con un objeto de 30 cm la última posición con problema fue Z = 70 (margen 5–15), 75 (20) y 80 (25), es decir, su cara más cercana debe quedar a ≥ 70 cm del fondo.
+              <ul class="list-disc pl-4 mt-1 space-y-0.5">
+                <li>No poner muebles, plantas, cortinas ni cables sueltos dentro del rectángulo. Mantener el hueco de la puerta de terraza despejado.</li>
+                <li>La zona crítica es la de despliegue: la TV (95,7 cm) casi llena el nicho (97 cm), por lo que avanza unos 48 cm en línea recta antes de poder girar. Un objeto fino de 5 cm ya bloquea ese corredor (Z 40–55).</li>
+                <li>Motorización: fijar fines de carrera por software con la trayectoria calculada y añadir sensor de obstáculo/corriente (INA219) que detenga el motor si el par supera el esperado.</li>
+                <li>Si hay que colocar algo en la zona, bajar el margen exigido o recalcular con el obstáculo activado: el mapa dice dónde sí hay solución.</li>
+              </ul></div>
+          </div>
         </div>
       </div>
 
@@ -6829,9 +6840,10 @@ const PHOTO_DATA = {
       let obsLastTxt = '';
       window.__obsLive = (st) => {
         obsGroup.visible = obsOn(); mapGroup.visible = !!(MAP.data && MAP.show && activeTab === 5 && !MAP.busy); refGroup.visible = !!(MAP.show && activeTab === 5);
+        { const ck = document.getElementById('keepShow'); KEEP.show = !ck || ck.checked; if (keepGroup.userData.key !== [hw.nicheW, KEEP.zClear, KEEP.xMargin].join()) rebuildKeepMesh(); keepGroup.visible = KEEP.show && activeTab === 5; }
         const el = document.getElementById('obsLive'); if (!el) return;
-        const c = obsClear(st), txt = !obsOn() ? 'obstáculo desactivado' : `holgura al obstáculo: ${c.toFixed(1).replace('.', ',')} cm ${c < OBS.margin ? '⚠ < margen' : '✓'}`;
-        if (txt !== obsLastTxt) { obsLastTxt = txt; el.textContent = txt; el.className = 'font-bold ' + (!obsOn() ? 'text-slate-400' : c < OBS.margin ? 'text-rose-400' : 'text-emerald-400'); }
+        const c = obsClear(st), txt = !obsOn() ? 'obstáculo desactivado' : `holgura al obstáculo: ${c.toFixed(1).replace('.', ',')} cm ${c < OBS.margin ? '⚠ < margen' : '✓'}${obsOn() && keepHit() ? ' · ⚠ dentro de la zona libre' : ''}`;
+        if (txt !== obsLastTxt) { obsLastTxt = txt; el.textContent = txt; el.className = 'font-bold ' + (!obsOn() ? 'text-slate-400' : c < OBS.margin || keepHit() ? 'text-rose-400' : 'text-emerald-400'); }
       };
       function planUpdateInfo() {
         const el = document.getElementById('planInfo'); if (!el) return;
@@ -6917,6 +6929,22 @@ const PHOTO_DATA = {
         sw.forEach((s) => s.tv.forEach((c) => { x0 = Math.min(x0, c.x); x1 = Math.max(x1, c.x); z1 = Math.max(z1, c.y); }));
         REFS.d = { sw, bbox: { x0, x1, z0, z1 } }; REFS.key = key; return REFS.d;
       }
+      // ---------- ZONA LIBRE RECOMENDADA (deducida de los mapas de 5–110 cm y márgenes de 5–25 cm) ----------
+      // Con un obstáculo de 30 cm la última posición con problema fue Z=70 (margen 5–15), 75 (20) y 80 (25): la cara del obstáculo más cercana al nicho
+      // debe quedar a ≥ 70 cm de la pared del fondo. En X se extiende hasta el borde del nicho + 25 cm de margen.
+      const KEEP = { show: true, zClear: 70, xMargin: 25 };
+      const keepRect = () => ({ x0: -10, x1: hw.nicheW + KEEP.xMargin, z0: 0, z1: KEEP.zClear });
+      const keepHit = () => { const k = keepRect(), h = OBS.size / 2; return OBS.x + h > k.x0 && OBS.x - h < k.x1 && OBS.z - h < k.z1; };
+      const keepGroup = new THREE.Group(); scene.add(keepGroup);
+      function rebuildKeepMesh() {
+        clearGroup(keepGroup); const k = keepRect();
+        const f = new THREE.Mesh(new THREE.PlaneGeometry(k.x1 - k.x0, k.z1 - k.z0), new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide }));
+        f.rotation.x = -Math.PI / 2; f.position.set((k.x0 + k.x1) / 2, 0.8, (k.z0 + k.z1) / 2); keepGroup.add(f);
+        const pts = [[k.x0, k.z0], [k.x1, k.z0], [k.x1, k.z1], [k.x0, k.z1], [k.x0, k.z0]].map((q) => new THREE.Vector3(q[0], 1.0, q[1]));
+        const ln = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0xef4444, depthTest: false })); ln.renderOrder = 5; keepGroup.add(ln);
+        const l = labelSprite('ZONA LIBRE · NO OBSTRUIR', '#fca5a5'); l.position.set((k.x0 + k.x1) / 2, 14, k.z1 - 6); keepGroup.add(l);
+        keepGroup.userData.key = [hw.nicheW, KEEP.zClear, KEEP.xMargin].join();
+      }
       const MAPVIEW = { sofa: true };   // true: vista desde los sofás (pared del fondo abajo, X hacia la izquierda); false: como el mini-mapa (pared arriba, X hacia la derecha)
       function drawMap() {
         const cv = document.getElementById('mapCanvas'), D = MAP.data; if (!cv) return;
@@ -6975,6 +7003,9 @@ const PHOTO_DATA = {
         ctx.fillStyle = '#94a3b8'; ctx.font = '10px monospace'; ctx.textAlign = 'center';
         ctx.fillText(sofa ? 'X (cm) ← interior del salón   |   vista desde los sofás (pared del fondo abajo)' : 'X (cm) → interior del salón   |   vista como el mini-mapa (pared del fondo arriba)', W / 2, H - 1);
         ctx.save(); ctx.translate(9, H / 2); ctx.rotate(-Math.PI / 2); ctx.fillText(sofa ? 'Z (cm) ↑ hacia los sofás' : 'Z (cm) ↓ hacia los sofás', 0, 0); ctx.restore();
+        // zona libre recomendada
+        { const k = keepRect(); rect(k.x0, k.z0, k.x1, k.z1, 'rgba(239,68,68,0.13)', null); ctx.setLineDash([6, 3]); rect(k.x0, k.z0, k.x1, k.z1, null, '#ef4444', 1.6); ctx.setLineDash([]);
+          ctx.fillStyle = '#fca5a5'; ctx.font = 'bold 10px monospace'; ctx.textAlign = 'center'; ctx.fillText(`ZONA LIBRE: cara del objeto a ≥ ${KEEP.zClear} cm del fondo`, (X(k.x0) + X(k.x1)) / 2, Z(k.z1) + (sofa ? -4 : 12)); }
         // obstáculo actual y su margen
         ctx.setLineDash([3, 2]); { const hm = OBS.size / 2 + OBS.margin; rect(OBS.x - hm, OBS.z - hm, OBS.x + hm, OBS.z + hm, null, '#f87171', 1); } ctx.setLineDash([]);
         { const h = OBS.size / 2; rect(OBS.x - h, OBS.z - h, OBS.x + h, OBS.z + h, 'rgba(37,99,235,0.35)', '#2563eb', 2.2); }
