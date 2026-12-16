@@ -656,9 +656,10 @@
           <span>Pose final:</span>
           <select id="planFinal" class="bg-slate-950 border border-slate-700 rounded px-1 py-0.5 text-amber-300">
             <option value="ruta">La de la ruta (modo cine)</option>
-            <option value="vista">Mejor vista (prioridad sofá del fondo)</option>
+            <option value="vista">Máx. elongación + TV hacia el sofá central</option>
           </select>
           <label>avance mín. <input id="planAdv" type="number" step="5" class="w-12 bg-slate-950 border border-slate-700 rounded px-1 py-0.5"> cm</label>
+          <label>tol. orientación <input id="planTol" type="number" step="1" class="w-12 bg-slate-950 border border-slate-700 rounded px-1 py-0.5"> °</label>
         </div>
         <div class="flex items-center gap-2">
           <button id="planBtn" type="button" class="px-2 py-1 rounded-lg bg-sky-500 text-slate-950 font-bold text-[11px] disabled:opacity-50">Calcular trayectoria</button>
@@ -677,7 +678,7 @@
         <div id="planInfo" class="text-[10px] font-mono-tech text-slate-300 leading-relaxed"></div>
         <div class="border-t border-slate-800 pt-2 flex flex-col gap-1.5">
           <div class="text-[11px] font-bold text-slate-300">Mapa de zonas sin solución</div>
-          <div class="text-[10px] text-slate-500 font-mono-tech">Mueve el centro del obstáculo por la zona indicada y prueba la trayectoria con el criterio, pose final, lado y margen actuales (con «Mejor vista» se aceptan poses finales con una vista ≥ 90 % de la mejor).</div>
+          <div class="text-[10px] text-slate-500 font-mono-tech">Mueve el centro del obstáculo por la zona indicada y prueba la trayectoria con el criterio, pose final, lado y margen actuales (con «Máx. elongación» la pose final es la de mayor extensión de los brazos con la TV mirando al sofá central).</div>
           <div class="grid grid-cols-5 gap-1 text-[10px] font-mono-tech text-slate-300">
             <label>X0 <input id="mapX0" type="number" step="10" class="w-full bg-slate-950 border border-slate-700 rounded px-1 py-0.5"></label>
             <label>X1 <input id="mapX1" type="number" step="10" class="w-full bg-slate-950 border border-slate-700 rounded px-1 py-0.5"></label>
@@ -6537,14 +6538,14 @@ const PHOTO_DATA = {
       // r = [θ0, θ1, θ2, α] en grados; PRM perezoso + Dijkstra + atajos
       // =========================================================================
       const OBS = { x: 80, z: 70, size: 20, h: 250, margin: 5, enabled: false };
-      const PLAN = { use: false, id: 0, traj: null, info: null, busy: false, goal: 'corto', key: '', final: 'vista', adv: 15 };
+      const PLAN = { use: false, id: 0, traj: null, info: null, busy: false, goal: 'corto', key: '', final: 'vista', adv: 15, tol: 10 };
       const obsOn = () => OBS.enabled && !OBS.ignore && activeTab === 5;   // el obstáculo solo existe en la prueba 5
       window.__planUse = false;
       window.__planId = 0;
       const obsGroup = new THREE.Group();
       scene.add(obsGroup);
       const obsPoly = (m) => { const h = OBS.size / 2 + (m || 0); return [{ x: OBS.x - h, y: OBS.z - h }, { x: OBS.x + h, y: OBS.z - h }, { x: OBS.x + h, y: OBS.z + h }, { x: OBS.x - h, y: OBS.z + h }]; };
-      const obsKey = () => JSON.stringify([OBS.x, OBS.z, OBS.size, OBS.margin, OBS.enabled, PLAN.final, PLAN.adv, params, hw.L1, hw.L2, hw.L3, hw.tvW, hw.tvD, hw.mountWall]);
+      const obsKey = () => JSON.stringify([OBS.x, OBS.z, OBS.size, OBS.margin, OBS.enabled, PLAN.final, PLAN.adv, PLAN.tol, params, hw.L1, hw.L2, hw.L3, hw.tvW, hw.tvD, hw.mountWall]);
       function rebuildObsMesh() {
         clearGroup(obsGroup);
         const g = new THREE.BoxGeometry(OBS.size, OBS.h, OBS.size);
@@ -6655,7 +6656,7 @@ const PHOTO_DATA = {
         const stF = solveKinematics(poses[poses.length - 1], { allowAutoPivotAlpha: true }), st0 = solveKinematics(poses[0], { allowAutoPivotAlpha: true });
         return { minc, bad, view: viewMetrics(stF), adv: stF.P3.y - st0.P3.y };
       }
-      const SOFAS = [{ n: 'Sofá del fondo', x: 225, z: 368, w: 0.5 }, { n: 'Sofá 2', x: 95, z: 265, w: 0.25 }, { n: 'Sofá 3', x: 355, z: 250, w: 0.25 }];
+      const SOFAS = [{ n: 'Sofá central', x: 225, z: 368, w: 0.5 }, { n: 'Sofá 2', x: 95, z: 265, w: 0.25 }, { n: 'Sofá 3', x: 355, z: 250, w: 0.25 }];
       function viewMetrics(st) {
         const C = { x: st.P3.x + st.ud.x * hw.tvD, y: st.P3.y + st.ud.y * hw.tvD };
         return SOFAS.map((s) => { const vx = s.x - C.x, vy = s.z - C.y, d = Math.hypot(vx, vy), c = (vx * st.ud.x + vy * st.ud.y) / d; return { n: s.n, ang: radToDeg(Math.acos(Math.max(-1, Math.min(1, c)))), c, w: s.w }; });
@@ -6663,56 +6664,50 @@ const PHOTO_DATA = {
       const viewScore = (st) => viewMetrics(st).reduce((a, m) => a + m.w * (m.c > 0 ? m.c * m.c : 0), 0);
       const FINAL_CACHE = { key: '', list: null };
       function startS1() { const st = solveKinematics(nominalPoses(1)[0], { allowAutoPivotAlpha: true }); return Math.sign(stateToR(st)[1]) || 1; }
+      // Objetivo de la prueba: MÁXIMA ELONGACIÓN de los brazos con la TV orientada hacia el sofá central (mejor vista desde todos),
+      // sin colisiones y a ≥ margen del obstáculo. La orientación es una restricción (tolerancia angular); la elongación se maximiza.
       async function finalCands(minAdv, s1, setMsg) {
         const key = JSON.stringify([params, hw.L1, hw.L2, hw.L3, hw.tvW, hw.tvD, hw.mountWall, minAdv, s1]);
         if (FINAL_CACHE.key === key && FINAL_CACHE.list) return FINAL_CACHE.list;
-        const st0 = solveKinematics(nominalPoses(1)[0], { allowAutoPivotAlpha: true }), y0 = st0.P3.y;
+        const st0 = solveKinematics(nominalPoses(1)[0], { allowAutoPivotAlpha: true }), y0 = st0.P3.y, S = SOFAS[0], P0 = st0.P0;
         const test = (x, y, th, al) => {
           if (al < 10 || al > 170) return null;
           const st = solveKinematics({ x3: x, y3: y, theta: th, alpha: al, tilt: params.tilt }, { allowAutoPivotAlpha: false });
           if (st.hasAnyCollision || st.reachedAnnulusLimit || st.P3.y < y0 + minAdv || st.corners.some((c) => c.x < 3 || c.y < hw.wallD + 2)) return null;   // TV dentro del salón: fuera del hueco y sin cruzar la pared de la ventana
           const r = stateToR(st); if (Math.sign(r[1]) !== s1) return null; r[3] = al;
           if (!planEval(r, false)) return null;
-          return { r, score: viewScore(st), x, y, th, al };
+          return { r, score: viewScore(st), x, y, th, al, reach: dist2D(st.P0, st.P3), angC: viewMetrics(st)[0].ang };
         };
-        const byXY = new Map();
-        const keep = (c) => { if (!c) return; const k = Math.round(c.x) + ',' + Math.round(c.y); const o = byXY.get(k); if (!o || c.score > o.score) byXY.set(k, c); };
+        const all = [];
         OBS.ignore = true;
         try {
-          for (let x = 4; x <= 124; x += 8) {
-            for (let y = y0 + minAdv; y <= y0 + minAdv + 100; y += 8) for (let th = -90; th <= 210; th += 10) for (let al = 30; al <= 150; al += 20) keep(test(x, y, th, al));
-            if (setMsg) { setMsg(`Buscando poses finales… ${Math.round(((x - 4) / 120) * 100)}%`); await tick(); }
-          }
-          const top = [...byXY.values()].sort((a, b) => b.score - a.score).slice(0, 6);
-          for (const c0 of top) for (let dx = -4; dx <= 4; dx += 2) for (let dy = -4; dy <= 4; dy += 2) for (let dt = -5; dt <= 5; dt += 2.5) for (let da = -10; da <= 10; da += 5) keep(test(c0.x + dx, c0.y + dy, c0.th + dt, c0.al + da));
-        } finally { OBS.ignore = false; }
-        let list = [...byXY.values()].sort((a, b) => b.score - a.score);
-        if (list.length) {
-          // fase fina: todas las poses con vista ≥ 90 % de la mejor (rejilla de 2 cm / 2,5° / 10°), sin obstáculo
-          const thrF = 0.9 * list[0].score, fine = [];
-          OBS.ignore = true;
-          try {
-            for (let x = 4; x <= 124; x += 2) for (let y = y0 + minAdv; y <= y0 + minAdv + 100; y += 2) for (let th = -90; th <= 210; th += 2.5) {
-              const ud = { x: Math.sin(degToRad(th)), y: Math.cos(degToRad(th)) };
-              if (viewScore({ P3: { x, y }, ud }) < thrF) continue;
-              for (let al = 30; al <= 150; al += 10) { const c = test(x, y, th, al); if (c && c.score >= thrF) fine.push(c); }
+          for (let x = 4; x <= 124; x += 4) {
+            for (let y = y0 + minAdv; y <= y0 + minAdv + 100; y += 4) {
+              const aim = radToDeg(Math.atan2(S.x - x, S.z - y));
+              for (let d = -25; d <= 25; d += 2.5) for (let al = 30; al <= 150; al += 20) { const c = test(x, y, aim + d, al); if (c && c.angC <= 25) all.push(c); }
             }
-          } finally { OBS.ignore = false; }
-          if (fine.length) list = fine.sort((a, b) => b.score - a.score);
-        }
-        FINAL_CACHE.key = key; FINAL_CACHE.list = list; FINAL_CACHE.test = test;
+            if (setMsg) { setMsg(`Buscando la máxima elongación… ${Math.round(((x - 4) / 120) * 100)}%`); await tick(); }
+          }
+          // refinamiento local de las mejores (más elongación con orientación ≤ 10°)
+          const top = all.filter((c) => c.angC <= 10).sort((a, b) => b.reach - a.reach).slice(0, 12);
+          for (const c0 of top) for (let dx = -2; dx <= 2; dx++) for (let dy = -2; dy <= 2; dy++) for (let dt = -2.5; dt <= 2.5; dt += 2.5) for (let da = -10; da <= 10; da += 10) { const c = test(c0.x + dx, c0.y + dy, c0.th + dt, c0.al + da); if (c && c.angC <= 25) all.push(c); }
+        } finally { OBS.ignore = false; }
+        const list = all.sort((a, b) => (Math.round(b.reach * 2) - Math.round(a.reach * 2)) || (a.angC - b.angC));
+        FINAL_CACHE.key = key; FINAL_CACHE.list = list;
         return list;
       }
       async function bestFinal(minAdv, s1, setMsg, tried) {
         const l = await finalCands(minAdv, s1, setMsg);
-        const thr = 0.9 * l[0].score, free = (c) => !(tried || []).some((t) => Math.hypot(t.x - c.x, t.y - c.y) < 30);
-        for (const c of l) if (c.score >= thr && free(c) && planEval(c.r, false)) return c;
+        const free = (c) => !(tried || []).some((t) => Math.hypot(t.x - c.x, t.y - c.y) < 30);
+        for (const tol of [PLAN.tol, PLAN.tol + 5, PLAN.tol + 10, 25]) {
+          for (const c of l) if (c.angC <= tol && free(c) && planEval(c.r, false)) return c;
+        }
         return null;
       }
       function trajMetrics(traj) {
         let len = 0, minc = 999, prevE = null, first = null, last = null; const rot = [0, 0, 0, 0], tauPk = [0, 0, 0, 0];
         traj.forEach((r, m) => { const e = planEval(r, true); if (!e) return; if (!first) first = e; last = e; minc = Math.min(minc, e.c); e.tau.forEach((t, i) => (tauPk[i] = Math.max(tauPk[i], t))); if (prevE) { len += Math.hypot(e.x - prevE.x, e.y - prevE.y); for (let k = 0; k < 4; k++) rot[k] += Math.abs(r[k] - traj[m - 1][k]); } prevE = e; });
-        return { len, rot, minc, tauPk, view: last ? viewMetrics(last.st) : null, adv: last && first ? last.y - first.y : 0, fin: last ? { x: last.x, y: last.y, theta: last.st.pose.theta, alpha: last.st.pose.alpha } : null };
+        return { len, rot, minc, tauPk, reach: last ? dist2D(last.st.P0, last.st.P3) : 0, view: last ? viewMetrics(last.st) : null, adv: last && first ? last.y - first.y : 0, fin: last ? { x: last.x, y: last.y, theta: last.st.pose.theta, alpha: last.st.pose.alpha } : null };
       }
       async function planRun(goal, setMsg, opts) {
         const tried = []; let res = null;
@@ -6849,6 +6844,7 @@ const PHOTO_DATA = {
           const stale = PLAN.key !== obsKey() ? '<div class="text-amber-300 font-bold">⚠ Obstáculo/parámetros cambiados: recalcula.</div>' : '';
           h += stale + `<div class="mt-1 text-sky-300 font-bold">Trayectoria calculada (${{ corto: 'más corta', giro: 'menos giro', par: 'menos par' }[I.goal] || I.goal})</div>` +
             (I.fin ? `<div>Pose final: P3 (${f(I.fin.x)}; ${f(I.fin.y)}) · ${I.adv >= 0 ? '+' : ''}${f(I.adv)} cm respecto a la partida · θ ${f(wrap180(I.fin.theta), 0)}°</div>` : '') +
+            (I.reach ? `<div>Elongación de los brazos: <b>${f(I.reach)} cm</b> (${f((100 * I.reach) / (hw.L1 + hw.L2 + hw.L3), 0)} % de L1+L2+L3 = ${f(hw.L1 + hw.L2 + hw.L3)} cm)</div>` : '') +
             (I.view ? `<div>Pantalla → ${I.view.map((m) => `${m.n} <span class="${m.ang < 35 ? 'text-emerald-300' : m.ang < 60 ? 'text-amber-300' : 'text-rose-300'} font-bold">${f(m.ang, 0)}°</span>`).join(' · ')}</div>` : '') +
             `<div>Recorrido de P3: ${f(I.len)} cm · holgura mín. al obstáculo: ${I.minc >= 80 ? '—' : f(I.minc) + ' cm'} · ${I.wp} puntos de paso</div>` +
             `<div>Giro total: θ0 ${f(I.rot[0], 0)}° · θ1 ${f(I.rot[1], 0)}° · θ2 ${f(I.rot[2], 0)}° · θ3 ${f(I.rot[3], 0)}° (Σ ${f(I.rot[0] + I.rot[1] + I.rot[2] + I.rot[3], 0)}°)</div>` +
@@ -6899,7 +6895,7 @@ const PHOTO_DATA = {
       const MAP = { data: null, key: '', busy: false, cancel: false, show: true };
       const mapGroup = new THREE.Group(); scene.add(mapGroup);
       const MAPCOL = { '.': [190, 235, 200], I: [250, 170, 170], B: [250, 200, 110], F: [200, 200, 200] };
-      const mapKey = () => JSON.stringify([params, hw.L1, hw.L2, hw.L3, hw.tvW, hw.tvD, hw.mountWall, PLAN.final, PLAN.adv, PLAN.goal, OBS.size, OBS.margin, MAP.data && MAP.data.cfg]);
+      const mapKey = () => JSON.stringify([params, hw.L1, hw.L2, hw.L3, hw.tvW, hw.tvD, hw.mountWall, PLAN.final, PLAN.adv, PLAN.tol, PLAN.goal, OBS.size, OBS.margin, MAP.data && MAP.data.cfg]);
       function mapClassify(msg) { return /inicial/.test(msg) ? 'I' : /pose final/.test(msg) ? 'F' : 'B'; }
       function rebuildMapMesh() {
         clearGroup(mapGroup);
@@ -7091,6 +7087,7 @@ const PHOTO_DATA = {
         document.getElementById('planLoad').addEventListener('change', (e) => { const f = e.target.files[0]; if (!f) return; f.text().then((t) => { try { planImport(t); document.getElementById('planMsg').textContent = 'Trayectoria cargada desde archivo.'; } catch (err) { document.getElementById('planMsg').textContent = 'Error al cargar: ' + err.message; } }); e.target.value = ''; });
         document.getElementById('planFinal').value = PLAN.final;
         document.getElementById('planFinal').addEventListener('change', (e) => { PLAN.final = e.target.value; planUpdateInfo(); });
+        const tol = document.getElementById('planTol'); tol.value = PLAN.tol; tol.addEventListener('input', () => { const v = parseFloat(tol.value); if (isFinite(v) && v >= 1) PLAN.tol = v; });
         const adv = document.getElementById('planAdv'); adv.value = PLAN.adv; adv.addEventListener('input', () => { const v = parseFloat(adv.value); if (isFinite(v) && v >= 0) PLAN.adv = v; });
         rebuildObsMesh(); planUpdateInfo();
       };
