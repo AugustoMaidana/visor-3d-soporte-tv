@@ -46,6 +46,11 @@ class Controlador {
   void ordenPausa()     { if (estado_ == Estado::DESPLEGANDO || estado_ == Estado::REPLEGANDO) { pausaDir_ = dir_; estado_ = Estado::PAUSA; } }
   void ordenParada()    { falla_(Fallo::PARADA); }
   void ordenReset()     { if (estado_ == Estado::FALLO) { fallo_ = Fallo::NINGUNO; estado_ = Estado::REPOSO; reset_(); } }
+  // Escala de velocidad (0,1…1): para la puesta en marcha con los motores nuevos. Se aplica al avance de la trayectoria.
+  void escalaVelocidad(float e) { escala_ = fmaxf(0.1f, fminf(1.0f, e)); }
+  float escala() const { return escala_; }
+  // Picos de corriente de la última maniobra (A): sirven para ajustar los umbrales con valores reales.
+  float picoCorriente(int j) const { return pico_[j]; }
 
   Estado estado() const { return estado_; }
   Fallo  fallo()  const { return fallo_; }
@@ -76,7 +81,7 @@ class Controlador {
       else if (estado_ == Estado::PAUSA) sObj = s_;        // invertir el sentido desde donde estamos
       else if (!cercaDe_(in.theta, sObj)) { falla_(Fallo::POSE); decaer_(out, dt); return; }
       (void)sFin;
-      s_ = sObj; dir_ = d; tMov_ = 0; rampa_ = 0; for (int j = 0; j < N_JOINTS; j++) { integ_[j] = 0; sinMov_[j] = 0; errT_[j] = 0; refAnt_[j] = in.theta[j]; }
+      s_ = sObj; dir_ = d; tMov_ = 0; rampa_ = 0; for (int j = 0; j < N_JOINTS; j++) { pico_[j] = 0; integ_[j] = 0; sinMov_[j] = 0; errT_[j] = 0; refAnt_[j] = in.theta[j]; }
       estado_ = d > 0 ? Estado::DESPLEGANDO : Estado::REPLEGANDO;
     }
     if (estado_ == Estado::REPOSO || estado_ == Estado::DESPLEGADO) { decaer_(out, dt); return; }
@@ -96,13 +101,13 @@ class Controlador {
     float rampaIni = fminf(1.0f, (tMov_ + 0.05f) / T_RAMPA_S);
     float rampaFin = fminf(1.0f, (tRest + 0.05f) / T_RAMPA_S);
     float freno = errMax <= ERR_RALENTIZA_DEG ? 1.0f : errMax >= ERR_PARA_DEG ? 0.0f : (ERR_PARA_DEG - errMax) / (ERR_PARA_DEG - ERR_RALENTIZA_DEG);
-    float k = fminf(rampaIni, rampaFin) * freno;
+    float k = fminf(rampaIni, rampaFin) * freno * escala_;
     rampa_ = k;
     s_ += dir_ * k * dt / dtTraj_;
     tMov_ += dt;
     bool llego = (dir_ > 0 && s_ >= n_ - 1) || (dir_ < 0 && s_ <= 0);
     if (llego) s_ = dir_ > 0 ? (float)(n_ - 1) : 0.0f;
-    if (tMov_ > durNominal_ * T_MAX_FACTOR + 3.0f) { falla_(Fallo::TIMEOUT); decaer_(out, dt); return; }
+    if (tMov_ > durNominal_ / escala_ * T_MAX_FACTOR + 3.0f) { falla_(Fallo::TIMEOUT); decaer_(out, dt); return; }
 
     // --- lazo por articulación ---
     for (int j = 0; j < N_JOINTS; j++) {
@@ -116,7 +121,7 @@ class Controlador {
       if (fabsf(e) > 0.3f && fabsf(u) < PWM_ZONA_MUERTA) u = copysignf(PWM_ZONA_MUERTA, e);
       if (fabsf(e) <= 0.3f && fabsf(vff) < 0.5f) u = 0;
       // limitación de corriente: reduce el PWM de forma proporcional entre umbral blando y duro
-      float I = fabsf(in.corriente[j]);
+      float I = fabsf(in.corriente[j]); if (I > pico_[j]) pico_[j] = I;
       if (I > I_BLANDA_A[j]) u *= fmaxf(0.0f, 1.0f - (I - I_BLANDA_A[j]) / (I_DURA_A[j] - I_BLANDA_A[j]));
       u = fmaxf(-PWM_MAX, fminf(PWM_MAX, u));
       // rampa de PWM (arranque suave)
@@ -147,7 +152,7 @@ class Controlador {
   Estado estado_ = Estado::REPOSO; Fallo fallo_ = Fallo::NINGUNO;
   int dir_ = 0, pedido_ = 0, pausaDir_ = 0; float s_ = 0, tMov_ = 0, rampa_ = 0; uint32_t tPrev_ = 0;
   float integ_[N_JOINTS] = {0}, pwmPrev_[N_JOINTS] = {0}, ocT_[N_JOINTS] = {0}, errT_[N_JOINTS] = {0}, sinMov_[N_JOINTS] = {0}, refAnt_[N_JOINTS] = {0}, prevTheta_[N_JOINTS] = {0};
-  bool havePrev_ = false;
+  bool havePrev_ = false; float escala_ = 1.0f, pico_[N_JOINTS] = {0};
 
   void reset_() { for (int j = 0; j < N_JOINTS; j++) { integ_[j] = pwmPrev_[j] = ocT_[j] = errT_[j] = sinMov_[j] = 0; } pedido_ = 0; dir_ = 0; s_ = 0; havePrev_ = false; }
   void falla_(Fallo f) { if (estado_ == Estado::FALLO) return; fallo_ = f; estado_ = Estado::FALLO; pedido_ = 0; }

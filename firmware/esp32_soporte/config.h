@@ -1,6 +1,6 @@
 // =============================================================================
 // config.h · Parámetros del control de motorización del soporte XINLEI MAP3L
-// Todo lo marcado «SUPUESTO» debe confirmarse con la hoja de datos / medición.
+// Lo único que hay que cambiar al comprar los motores es la tabla «DATOS DE PLACA» (ver DATOS_MOTORES.md).
 // Articulaciones: 0 = P0 (anclaje, motor 180 kg·cm), 1 = P1 (codo, motor propio, SIN biela),
 //                 2 = P2 (muñeca del brazo), 3 = P3 (giro de la TV, θ3 = α − 90).
 // =============================================================================
@@ -35,12 +35,24 @@ static float       ENC_CERO_DEG[N_JOINTS] = {0, 0, 0, 0};               // se so
 static const float LIM_MIN_DEG[N_JOINTS] = {-20.0f, -5.0f, -15.0f, -85.0f};
 static const float LIM_MAX_DEG[N_JOINTS] = { 50.0f, 35.0f, 165.0f,  35.0f};
 
-// ---------------- Motores (del visor: pestaña «4. Esfuerzos» → motorización) ----------------
-// Velocidad máxima en la articulación con PWM = 100 % (deg/s). 1 rpm = 6 deg/s.   P1 y P3: SUPUESTO
-static const float VEL_MAX_DEG_S[N_JOINTS] = {24.0f, 48.0f, 90.0f, 90.0f};
-// Corriente: umbral blando (reduce PWM) y duro (falla si se mantiene) en amperios.   SUPUESTO: ajustar con el motor real
-static const float I_BLANDA_A[N_JOINTS] = {1.6f, 0.9f, 0.9f, 0.6f};
-static const float I_DURA_A[N_JOINTS]   = {2.5f, 1.4f, 1.4f, 1.0f};
+// ---------------- DATOS DE PLACA DE LOS MOTORES (RELLENAR AL COMPRARLOS) ----------------
+// Hoy hay valores PROVISIONALES (los que usa el visor). Al tener los motores: ver DATOS_MOTORES.md y sustituir SOLO esta tabla;
+// velocidades y umbrales de corriente se derivan de ella. El modo banco («b» por serie) mide los valores reales y propone cifras.
+//                                         P0     P1     P2     P3
+static const float MOT_RPM_SALIDA[N_JOINTS]   = {4.0f,  8.0f, 15.0f, 15.0f};   // rpm en el EJE DE SALIDA a la tensión de trabajo
+static const float MOT_I_NOMINAL_A[N_JOINTS]  = {1.07f, 0.6f,  0.6f,  0.4f};   // corriente nominal con carga (A)
+static const float MOT_I_BLOQUEO_A[N_JOINTS]  = {6.0f,  3.0f,  3.0f,  2.0f};   // corriente con el rotor bloqueado a la tensión de trabajo (A)
+#define FACTOR_VELOCIDAD 1.0f       // fracción de la velocidad de placa si la fuente da menos tensión que la nominal (p. ej. 0,8)
+
+// ---------------- Valores derivados (no tocar: salen de la tabla anterior) ----------------
+// Velocidad máxima en la articulación con PWM = 100 % (deg/s). 1 rpm = 6 deg/s.
+#define VEL_J(j) (MOT_RPM_SALIDA[j] * 6.0f * FACTOR_VELOCIDAD)
+static const float VEL_MAX_DEG_S[N_JOINTS] = {VEL_J(0), VEL_J(1), VEL_J(2), VEL_J(3)};
+// Corriente: umbral blando = 1,5 × nominal (reduce PWM); duro = 2,3 × nominal pero nunca más del 70 % del bloqueo (falla si se mantiene).
+#define I_BL(j) (1.5f * MOT_I_NOMINAL_A[j])
+#define I_DU(j) ((2.3f * MOT_I_NOMINAL_A[j]) < (0.7f * MOT_I_BLOQUEO_A[j]) ? (2.3f * MOT_I_NOMINAL_A[j]) : (0.7f * MOT_I_BLOQUEO_A[j]))
+static const float I_BLANDA_A[N_JOINTS] = {I_BL(0), I_BL(1), I_BL(2), I_BL(3)};
+static const float I_DURA_A[N_JOINTS]   = {I_DU(0), I_DU(1), I_DU(2), I_DU(3)};
 #define T_SOBRECORRIENTE_MS 400
 #define PWM_MAX      0.85f          // fracción máxima de PWM (reserva de tensión)
 #define PWM_ZONA_MUERTA 0.06f       // PWM mínimo para que el motor arranque (vence la fricción del reductor)
@@ -66,3 +78,8 @@ static const float KI[N_JOINTS] = {0.020f, 0.020f, 0.015f, 0.015f};   // PWM por
 #define TOL_POSE_INICIAL_DEG 4.0f   // para desplegar/replegar la pose actual debe estar en la trayectoria
 #define T_RAMPA_S           1.2f    // rampa de arranque/parada del avance de la trayectoria
 #define T_MAX_FACTOR        2.5f    // fallo por tiempo si tarda más de 2,5 × la duración nominal
+
+// ---------------- Modo banco (puesta en marcha; comando «b» por serie, solo en REPOSO) ----------------
+#define BANCO_PWM_PRUEBA   0.20f    // PWM de los pulsos de prueba (suave)
+#define BANCO_T_PULSO_MS   700
+#define BANCO_MAX_GRADOS   12.0f    // recorrido máximo permitido en cada pulso

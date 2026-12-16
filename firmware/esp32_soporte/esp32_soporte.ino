@@ -88,6 +88,73 @@ static bool pulsado(Boton& b, uint32_t ahora) {                    // flanco con
   return false;
 }
 
+static void leeSensores() {
+  for (int j = 0; j < N_JOINTS; j++) {
+    uint16_t raw; in.encoderOk[j] = as5600Raw(j, raw);
+    if (in.encoderOk[j]) in.theta[j] = anguloArticulacion(raw, j, in.theta[j]);
+    float i = ina219Corriente(INA219_ADDR[j]); in.corriente[j] = isfinite(i) ? i : 0;
+  }
+}
+
+// ---------------- MODO BANCO: mide cada motor con pulsos suaves y propone valores para config.h ----------------
+struct Pulso { bool ok; float dTheta, vel, iMed, iMax; const char* motivo; };
+static Pulso pulso(int j, float pwm) {              // pwm con signo
+  Pulso r{false, 0, 0, 0, 0, ""};
+  leeSensores(); if (!in.encoderOk[j]) { r.motivo = "encoder sin lectura"; return r; }
+  float th0 = in.theta[j], thA = th0; uint32_t t0 = millis(); int n = 0; float suma = 0;
+  const uint32_t RAMPA = 150;
+  while (millis() - t0 < BANCO_T_PULSO_MS) {
+    uint32_t ahora = millis(); float f = fminf(1.0f, (ahora - t0) / (float)RAMPA);
+    escribePwm(j, pwm * f, false);
+    delay(10); leeSensores();
+    if (!in.encoderOk[j]) { r.motivo = "encoder perdido"; break; }
+    float I = fabsf(in.corriente[j]); if (I > r.iMax) r.iMax = I;
+    if (I > I_DURA_A[j]) { r.motivo = "corriente > umbral duro"; break; }
+    if (in.theta[j] < LIM_MIN_DEG[j] || in.theta[j] > LIM_MAX_DEG[j]) { r.motivo = "limite mecanico"; break; }
+    if (fabsf(in.theta[j] - th0) > BANCO_MAX_GRADOS) { r.motivo = "recorrido maximo del pulso"; break; }
+    if (ahora - t0 > RAMPA) { if (n == 0) thA = in.theta[j]; suma += I; n++; }
+  }
+  escribePwm(j, 0, true); delay(250); leeSensores();     // freno y reposo
+  r.dTheta = in.theta[j] - th0;
+  r.iMed = n ? suma / n : 0;
+  if (n >= 3) { r.vel = (in.theta[j] - thA) / ((n * 10.0f) / 1000.0f); r.ok = true; } else if (!r.motivo[0]) r.motivo = "pulso demasiado corto";
+  return r;
+}
+static void medirMotor(int j) {
+  Serial.printf("\n== Medicion del motor %d (P%d) ==\n", j, j);
+  leeSensores();
+  float dir = (in.theta[j] + BANCO_MAX_GRADOS < LIM_MAX_DEG[j]) ? +1.0f : -1.0f;       // hacia donde hay recorrido libre
+  const float P[3] = {BANCO_PWM_PRUEBA, BANCO_PWM_PRUEBA + 0.15f, BANCO_PWM_PRUEBA + 0.30f};
+  float xs[3], ys[3]; int m = 0; float iVacio = 0;
+  for (int k = 0; k < 3; k++) {
+    Pulso r = pulso(j, dir * P[k]);
+    Serial.printf("  PWM %+.2f -> %.1f deg/s  dTheta %.1f deg  I media %.2f A  pico %.2f A %s%s\n", dir * P[k], r.vel * dir, r.dTheta * dir, r.iMed, r.iMax, r.motivo[0] ? "· " : "", r.motivo);
+    if (k == 0) iVacio = r.iMed;
+    if (r.ok && fabsf(r.dTheta) > 0.5f) { xs[m] = P[k]; ys[m] = r.vel * dir; m++; }
+    if (r.motivo[0] && strstr(r.motivo, "corriente")) break;
+  }
+  if (m == 0) { Serial.println("  No se movio: revisa cableado, alimentacion del DRV8871 y el iman del AS5600."); return; }
+  if (ys[m - 1] < 0) { Serial.println("  SENTIDO INVERTIDO: con PWM positivo el angulo baja. Cambia IN1/IN2 de este motor (o ENC_SIGNO) antes de seguir."); return; }
+  if (m < 2) { Serial.println("  Datos insuficientes para ajustar; sube BANCO_PWM_PRUEBA o BANCO_MAX_GRADOS."); return; }
+  float sx = 0, sy = 0, sxx = 0, sxy = 0; for (int k = 0; k < m; k++) { sx += xs[k]; sy += ys[k]; sxx += xs[k] * xs[k]; sxy += xs[k] * ys[k]; }
+  float a = (m * sxy - sx * sy) / (m * sxx - sx * sx), b = (sy - a * sx) / m, p0 = -b / a;
+  Serial.printf("  Ajuste: velocidad = %.1f deg/s por unidad de PWM, zona muerta ~ %.2f\n", a, p0);
+  Serial.printf("  Sugerencia: MOT_RPM_SALIDA[%d] = %.1f / FACTOR_VELOCIDAD   (%.1f rpm medidas con PWM=1)\n", j, a / 6.0f, a / 6.0f);
+  Serial.printf("  Sugerencia: PWM_ZONA_MUERTA ~ %.2f   (usa el mayor de los 4 motores)\n", fmaxf(0.0f, p0));
+  Serial.printf("  Corriente en vacio ~ %.2f A: la nominal con carga sera mayor; ajusta MOT_I_NOMINAL_A con los picos reales (comando 'v' + desplegar).\n", iVacio);
+}
+static void modoBanco() {
+  Serial.println("MODO BANCO (sin TV). Teclas: 0-3 = medir ese motor · q = salir. Cada prueba son 3 pulsos suaves; el soporte se mueve unos grados.");
+  for (;;) {
+    for (int j = 0; j < N_JOINTS; j++) escribePwm(j, 0, true);
+    if (digitalRead(PIN_BTN_PARADA) == HIGH) { Serial.println("Parada de emergencia activa: cierra el contacto para continuar."); delay(500); continue; }
+    if (!Serial.available()) { delay(20); continue; }
+    char c = Serial.read();
+    if (c == 'q') { Serial.println("Saliendo del modo banco."); return; }
+    if (c >= '0' && c < '0' + N_JOINTS) medirMotor(c - '0');
+  }
+}
+
 static void calibra() {                                            // pose replegada actual = primera muestra de la trayectoria
   for (int j = 0; j < N_JOINTS; j++) {
     uint16_t raw; if (!as5600Raw(j, raw)) { Serial.printf("cal: encoder %d sin lectura\n", j); return; }
@@ -114,7 +181,8 @@ void setup() {
   for (int j = 0; j < N_JOINTS; j++) { char k[8]; snprintf(k, sizeof k, "z%d", j); ENC_CERO_DEG[j] = nvs.getFloat(k, ENC_CERO_DEG[j]); }
   ctl.begin(TRAJ_CDEG, TRAJ_N, TRAJ_DT_MS);
   for (int j = 0; j < N_JOINTS; j++) { out.pwm[j] = 0; in.theta[j] = TRAJ_CDEG[0][j] / 100.0f; }
-  Serial.println("Comandos: d=desplegar r=replegar p=pausa s=parada x=reset c=calibrar (pose replegada)");
+  Serial.println("Comandos: d=desplegar r=replegar p=pausa s=parada x=reset c=calibrar b=modo banco v=escala de velocidad 30/60/100 %");
+  ctl.escalaVelocidad(0.3f); Serial.println("Arranca con escala de velocidad al 30 % (pulsa v para subir).");
 }
 
 void loop() {
@@ -122,12 +190,7 @@ void loop() {
   if (ahora - tCtl < DT_CONTROL_MS) return;
   tCtl = ahora;
 
-  // sensores
-  for (int j = 0; j < N_JOINTS; j++) {
-    uint16_t raw; in.encoderOk[j] = as5600Raw(j, raw);
-    if (in.encoderOk[j]) in.theta[j] = anguloArticulacion(raw, j, in.theta[j]);
-    float i = ina219Corriente(INA219_ADDR[j]); in.corriente[j] = isfinite(i) ? i : 0;
-  }
+  leeSensores();
   // entradas
   if (digitalRead(PIN_BTN_PARADA) == HIGH) ctl.ordenParada();       // contacto NC abierto = emergencia
   if (pulsado(bDesp, ahora)) { if (ctl.estado() == Estado::DESPLEGANDO || ctl.estado() == Estado::REPLEGANDO) ctl.ordenPausa(); else ctl.ordenDesplegar(); }
@@ -136,11 +199,18 @@ void loop() {
     char c = Serial.read();
     if (c == 'd') ctl.ordenDesplegar(); else if (c == 'r') ctl.ordenReplegar(); else if (c == 'p') ctl.ordenPausa();
     else if (c == 's') ctl.ordenParada(); else if (c == 'x') ctl.ordenReset(); else if (c == 'c' && (ctl.estado() == Estado::REPOSO || ctl.estado() == Estado::FALLO)) calibra();
+    else if (c == 'b' && ctl.estado() == Estado::REPOSO) modoBanco();
+    else if (c == 'v') { float e = ctl.escala() < 0.4f ? 0.6f : ctl.escala() < 0.8f ? 1.0f : 0.3f; ctl.escalaVelocidad(e); Serial.printf("escala de velocidad: %.0f %%\n", e * 100); }
   }
   // control y salida
   ctl.actualizar(ahora, in, out);
   bool parado = ctl.estado() != Estado::DESPLEGANDO && ctl.estado() != Estado::REPLEGANDO;
   for (int j = 0; j < N_JOINTS; j++) escribePwm(j, out.pwm[j], parado && fabsf(out.pwm[j]) < 0.01f);
   digitalWrite(PIN_LED_ESTADO, ctl.estado() == Estado::FALLO ? (ahora / 150) % 2 : (parado ? LOW : HIGH));
+  static Estado antes = Estado::REPOSO;
+  if (antes != ctl.estado() && (ctl.estado() == Estado::DESPLEGADO || ctl.estado() == Estado::REPOSO || ctl.estado() == Estado::FALLO)) {
+    Serial.print("PICOS de corriente (A):"); for (int j = 0; j < N_JOINTS; j++) Serial.printf(" P%d=%.2f (blanda %.2f, dura %.2f)", j, ctl.picoCorriente(j), I_BLANDA_A[j], I_DURA_A[j]); Serial.println();
+  }
+  antes = ctl.estado();
   informe(ahora);
 }

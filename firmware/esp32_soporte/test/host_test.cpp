@@ -104,6 +104,14 @@ int main() {
   CHECK(r.est == Estado::FALLO && r.f == Fallo::PARADA, "PARADA a los %.1f s", r.t);
   c.ordenReset(); CHECK(c.estado() == Estado::REPOSO, "tras reset vuelve a REPOSO");
 
+  printf("\n9) Escala de velocidad 50 %% (puesta en marcha) y picos de corriente\n");
+  c.begin(TRAJ_CDEG, TRAJ_N, TRAJ_DT_MS); p.reinicia(true); c.escalaVelocidad(0.5f);
+  c.ordenDesplegar(); r = corre(c, p, 80, sinHook);
+  CHECK(r.est == Estado::DESPLEGADO, "llega a DESPLEGADO con escala 50 %% (t=%.1f s)", r.t);
+  CHECK(r.t > 2 * durNominal * 0.9f, "tarda ~el doble (%.1f s frente a 17 s)", r.t);
+  CHECK(r.errMax < 3.0f, "error de seguimiento máx. %.2f°", r.errMax);
+  CHECK(c.picoCorriente(0) > 0.1f && c.picoCorriente(0) < I_BLANDA_A[0], "pico de corriente P0 registrado: %.2f A (< umbral blando %.2f A)", c.picoCorriente(0), I_BLANDA_A[0]);
+
   printf("\n%s (%d fallos)\n", fallos ? "HAY FALLOS" : "TODO CORRECTO", fallos);
   return fallos ? 1 : 0;
 }

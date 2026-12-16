@@ -7,7 +7,8 @@ Reproduce la trayectoria calculada en el visor 3D (pestaña **5. Evitar → Guar
 | Archivo | Qué es |
 |---|---|
 | `control_core.h` | Lógica de control sin dependencias de Arduino (PI + prealimentación de velocidad, sincronización, protecciones, máquina de estados). |
-| `config.h` | Pines, sentidos, límites, corrientes, ganancias. **Todo lo marcado «SUPUESTO» hay que confirmarlo.** |
+| `config.h` | Pines, sentidos, límites, ganancias y la tabla «DATOS DE PLACA» de los motores (velocidades y corrientes se derivan de ella). |
+| `DATOS_MOTORES.md` | Qué comprar, qué datos rellenar y cómo ajustar con los motores reales. |
 | `esp32_soporte.ino` | Capa de hardware: AS5600 vía TCA9548A, INA219, DRV8871 (PWM), botones, comandos serie. |
 | `trayectoria.h` | Trayectoria exportada desde el visor (50 ms, centésimas de grado). |
 | `test/host_test.cpp` | Simulación en el PC con averías inyectadas. `g++ -std=c++17 -O2 -I.. host_test.cpp -o host_test && ./host_test` |
@@ -24,7 +25,10 @@ salto imposible o pérdida del imán del AS5600 · límites mecánicos blandos �
 
 ## Resultados de la simulación (`test/host_test.cpp`)
 Desplegar y replegar: 17,2 s, error máx. 1,2°, final < 0,3°. Con P2 al 15 % de velocidad el avance se frena (33,8 s) y el error queda en 4,7°.
-Bloqueo de P2 → atasco detectado en < 1 s. Sobrecorriente, salto de encoder, pose inicial incorrecta y parada de emergencia → fallo correcto. 8 pruebas, 0 fallos.
+Bloqueo de P2 → atasco detectado en < 1 s. Sobrecorriente, salto de encoder, pose inicial incorrecta y parada de emergencia → fallo correcto. 9 pruebas, 0 fallos (incluye escala de velocidad al 50 % y registro de picos de corriente).
+
+## Motores pendientes
+Los datos de los motores de P1–P3 se cargarán al comprarlos: ver **`DATOS_MOTORES.md`** (requisitos mínimos de par y velocidad, hoja a rellenar, qué cambiar en `config.h` y procedimiento con **modo banco** `b`, escala de velocidad `v` y registro de picos de corriente).
 
 ## Puesta en marcha (en este orden, SIN la TV)
 1. Alimentar solo la lógica; comprobar por serie las 4 lecturas de ángulo (`th0..th3`) y que el sentido coincide con el visor (si no, `ENC_SIGNO`).
@@ -35,6 +39,6 @@ Bloqueo de P2 → atasco detectado en < 1 s. Sobrecorriente, salto de encoder, p
 
 ## Pendiente / supuestos
 - **Confirmado:** AS5600 en el eje de salida de cada articulación (rango < 360°) y pines de los DRV8871 (25/26, 27/14, 32/33, 18/19).
-- Velocidades y corrientes de P1, P2 y P3 (y la capacidad de 1 N·m supuesta en el visor) son supuestos; hay que medir con los motores reales.
+- Velocidades y corrientes de P1, P2 y P3 (y la capacidad de 1 N·m supuesta en el visor) son provisionales: se medirán con los motores reales (`DATOS_MOTORES.md`).
 - Botones/Zigbee: se leen como contactos secos. Un receptor Zigbee o MQTT por Wi-Fi se puede añadir sobre `ordenDesplegar()/ordenReplegar()`.
 - No está compilado ni probado en el ESP32 real; solo el núcleo se probó en el PC.
