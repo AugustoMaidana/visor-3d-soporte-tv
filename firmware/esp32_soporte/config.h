@@ -9,7 +9,7 @@
 
 #define N_JOINTS 4
 
-// ---------------- Pines (ESP32 DevKit v1; evita los pines de arranque 0, 2, 12, 15) ----------------
+// ---------------- Pines (ESP32 DevKit v1; evita los pines de arranque 0, 2, 12, 15) · CONFIRMADOS por el usuario ----------------
 #define PIN_SDA 21
 #define PIN_SCL 22
 static const uint8_t PIN_IN1[N_JOINTS] = {25, 27, 32, 18};   // DRV8871 IN1 (avance)
@@ -26,7 +26,7 @@ static const uint8_t TCA_CANAL[N_JOINTS]   = {0, 1, 2, 3};
 static const uint8_t INA219_ADDR[N_JOINTS] = {0x40, 0x41, 0x44, 0x45};   // A0/A1 de cada INA219
 #define INA219_SHUNT_OHM 0.1f                  // shunt de la placa estándar (R100)
 
-// ---------------- Encoder AS5600 sobre el eje de SALIDA de cada articulación (SUPUESTO) ----------------
+// ---------------- Encoder AS5600 sobre el eje de SALIDA de cada articulación (CONFIRMADO por el usuario) ----------------
 // theta_deg = SIGNO * (raw*360/4096 - CERO_GRADOS). El CERO se calibra con el comando serie «c» (pose replegada).
 static const float ENC_SIGNO[N_JOINTS]  = {+1, +1, +1, +1};
 static float       ENC_CERO_DEG[N_JOINTS] = {0, 0, 0, 0};               // se sobreescribe desde NVS tras calibrar

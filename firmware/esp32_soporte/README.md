@@ -34,7 +34,7 @@ Bloqueo de P2 → atasco detectado en < 1 s. Sobrecorriente, salto de encoder, p
 5. Comandos serie: `d` desplegar · `r` replegar · `p` pausa · `s` parada · `x` reset · `c` calibrar.
 
 ## Pendiente / supuestos
-- AS5600 en el **eje de salida** de cada articulación (rango < 360°). Si están en el eje del motor hay que multiplicar por la reducción y añadir un homing.
+- **Confirmado:** AS5600 en el eje de salida de cada articulación (rango < 360°) y pines de los DRV8871 (25/26, 27/14, 32/33, 18/19).
 - Velocidades y corrientes de P1, P2 y P3 (y la capacidad de 1 N·m supuesta en el visor) son supuestos; hay que medir con los motores reales.
 - Botones/Zigbee: se leen como contactos secos. Un receptor Zigbee o MQTT por Wi-Fi se puede añadir sobre `ordenDesplegar()/ordenReplegar()`.
 - No está compilado ni probado en el ESP32 real; solo el núcleo se probó en el PC.
