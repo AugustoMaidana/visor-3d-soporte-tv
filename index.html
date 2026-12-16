@@ -689,6 +689,7 @@
             <button id="mapBtn" type="button" class="px-2 py-1 rounded-lg bg-amber-500 text-slate-950 font-bold text-[11px] disabled:opacity-50">Calcular mapa</button>
             <button id="mapCancel" type="button" class="px-2 py-1 rounded-lg bg-slate-800 text-slate-300 text-[11px]">Cancelar</button>
             <label class="flex items-center gap-1 text-[10px] font-mono-tech text-slate-300"><input id="mapShow" type="checkbox"> Ver en 3D (suelo)</label>
+            <select id="mapView" class="bg-slate-950 border border-slate-700 rounded px-1 py-0.5 text-[10px] text-sky-300"><option value="sofa">Vista desde los sofás</option><option value="plano">Como el mini-mapa</option></select>
           </div>
           <div id="mapMsg" class="text-[10px] font-mono-tech text-slate-500"></div>
           <canvas id="mapCanvas" class="w-full rounded bg-slate-950 cursor-crosshair"></canvas>
@@ -6920,52 +6921,68 @@ const PHOTO_DATA = {
         sw.forEach((s) => s.tv.forEach((c) => { x0 = Math.min(x0, c.x); x1 = Math.max(x1, c.x); z1 = Math.max(z1, c.y); }));
         REFS.d = { sw, bbox: { x0, x1, z0, z1 } }; REFS.key = key; return REFS.d;
       }
+      const MAPVIEW = { sofa: true };   // true: vista desde los sofás (pared del fondo abajo, X hacia la izquierda); false: como el mini-mapa (pared arriba, X hacia la derecha)
       function drawMap() {
         const cv = document.getElementById('mapCanvas'), D = MAP.data; if (!cv) return;
         const cfg = D ? D.cfg : { x0: 0, x1: 130, z0: 20, z1: 120, step: 10 }, R = mapRefs();
-        const ext = { x0: Math.min(cfg.x0 - cfg.step / 2, R.bbox.x0) - 4, x1: Math.max(cfg.x1 + cfg.step / 2, R.bbox.x1) + 4, z0: Math.min(cfg.z0 - cfg.step / 2, R.bbox.z0) - 2, z1: Math.max(cfg.z1 + cfg.step / 2, R.bbox.z1) + 4 };
-        const W = 480, ox = 34, sx = (W - ox - 8) / (ext.x1 - ext.x0), H = Math.round(sx * (ext.z1 - ext.z0) + 30);
+        const ext = { x0: Math.min(cfg.x0 - cfg.step / 2, R.bbox.x0) - 4, x1: Math.max(cfg.x1 + cfg.step / 2, R.bbox.x1, hw.nicheW + 40) + 4, z0: Math.min(cfg.z0 - cfg.step / 2, R.bbox.z0) - 2, z1: Math.max(cfg.z1 + cfg.step / 2, R.bbox.z1) + 4 };
+        const W = 480, ox = 34, sx = (W - ox - 8) / (ext.x1 - ext.x0), H = Math.round(sx * (ext.z1 - ext.z0) + 30), sofa = MAPVIEW.sofa;
         cv.width = W; cv.height = H; const ctx = cv.getContext('2d');
-        const X = (x) => ox + (x - ext.x0) * sx, Z = (z) => H - 22 - (z - ext.z0) * sx;
+        const X = sofa ? (x) => ox + (ext.x1 - x) * sx : (x) => ox + (x - ext.x0) * sx;
+        const Z = sofa ? (z) => H - 22 - (z - ext.z0) * sx : (z) => 6 + (z - ext.z0) * sx;
+        const rect = (x0, z0, x1, z1, fill, stroke, lw) => {
+          const ax = X(x0), bx = X(x1), az = Z(z0), bz = Z(z1), l = Math.min(ax, bx), t = Math.min(az, bz), w = Math.abs(bx - ax), h = Math.abs(bz - az);
+          if (fill) { ctx.fillStyle = fill; ctx.fillRect(l, t, w, h); } if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw || 1; ctx.strokeRect(l, t, w, h); }
+        };
         ctx.fillStyle = '#0b1220'; ctx.fillRect(0, 0, W, H);
-        // paredes: trasera (z<0) y lateral izquierda (x<0)
-        ctx.fillStyle = '#475569'; ctx.fillRect(X(ext.x0), Z(0), (ext.x1 - ext.x0) * sx + 8, Math.max(3, (Z(ext.z0) - Z(0))));
-        ctx.fillRect(X(ext.x0), Z(ext.z1), (X(0) - X(ext.x0)), Z(0) - Z(ext.z1));
+        ctx.fillStyle = '#16233a'; { const t = Math.min(Z(ext.z1), Z(0)), h = Math.abs(Z(ext.z1) - Z(0)); ctx.fillRect(ox, t, W - ox - 8, h); }   // suelo del salón (z ≥ 0)
+        // cuadrícula
+        ctx.font = '10px monospace'; ctx.fillStyle = '#94a3b8'; ctx.textAlign = 'center';
+        for (let x = Math.ceil(ext.x0 / 20) * 20; x <= ext.x1; x += 20) { ctx.fillStyle = 'rgba(148,163,184,0.12)'; ctx.fillRect(X(x), 6, 1, H - 28); ctx.fillStyle = '#94a3b8'; ctx.fillText(String(x), X(x), H - 12); }
+        ctx.textAlign = 'right';
+        for (let z = Math.ceil(ext.z0 / 20) * 20; z <= ext.z1; z += 20) { ctx.fillStyle = 'rgba(148,163,184,0.12)'; ctx.fillRect(ox, Z(z), W - ox - 8, 1); ctx.fillStyle = '#94a3b8'; ctx.fillText(String(z), ox - 4, Z(z) + 3); }
         // celdas del mapa
-        if (D) D.cells.forEach((c) => { const col = MAPCOL[c.t]; ctx.fillStyle = `rgba(${col[0]},${col[1]},${col[2]},0.85)`; ctx.fillRect(X(c.x - cfg.step / 2) + 0.5, Z(c.z + cfg.step / 2) + 0.5, cfg.step * sx - 1, cfg.step * sx - 1); });
-        // área de influencia: unión de la TV en cada instante de la trayectoria + barrido de brazos
+        if (D) D.cells.forEach((c) => rect(c.x - cfg.step / 2, c.z - cfg.step / 2, c.x + cfg.step / 2, c.z + cfg.step / 2, `rgba(${MAPCOL[c.t][0]},${MAPCOL[c.t][1]},${MAPCOL[c.t][2]},0.85)`, 'rgba(15,23,42,0.5)', 0.6));
+        // área de influencia
         ctx.fillStyle = 'rgba(37,99,235,0.06)'; ctx.strokeStyle = 'rgba(96,165,250,0.18)'; ctx.lineWidth = 0.6;
         R.sw.forEach((s) => { ctx.beginPath(); s.tv.forEach((c, i) => (i ? ctx.lineTo(X(c.x), Z(c.y)) : ctx.moveTo(X(c.x), Z(c.y)))); ctx.closePath(); ctx.fill(); ctx.stroke(); });
         ctx.strokeStyle = 'rgba(30,64,175,0.45)'; ctx.lineWidth = 1;
         R.sw.forEach((s, k) => { if (k % 8) return; ctx.beginPath(); s.P.forEach((q, i) => (i ? ctx.lineTo(X(q.x), Z(q.y)) : ctx.moveTo(X(q.x), Z(q.y)))); ctx.stroke(); });
         ctx.strokeStyle = '#1d4ed8'; ctx.lineWidth = 1.6; ctx.beginPath(); R.sw.forEach((s, i) => (i ? ctx.lineTo(X(s.P3.x), Z(s.P3.y)) : ctx.moveTo(X(s.P3.x), Z(s.P3.y)))); ctx.stroke();
-        // nicho del televisor
-        const nx0 = X(0), nx1 = X(hw.nicheW), nz0 = Z(0), nz1 = Z(hw.wallD);
-        ctx.fillStyle = 'rgba(120,53,15,0.55)'; ctx.fillRect(nx0, nz1, nx1 - nx0, nz0 - nz1);
-        ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 2; ctx.strokeRect(nx0, nz1, nx1 - nx0, nz0 - nz1);
-        ctx.fillStyle = '#fde68a'; ctx.font = 'bold 10px monospace'; ctx.textAlign = 'center'; ctx.fillText(`NICHO TV ${hw.nicheW.toFixed(0)}×${hw.wallD.toFixed(0)} cm`, (nx0 + nx1) / 2, (nz0 + nz1) / 2 + 3);
-        // TV replegada (inicio) y TV final con flecha hacia los sofás
+        // arquitectura (mismos colores y cotas que el mini-mapa y el modelo 3D)
+        const nW = hw.nicheW, nD = hw.wallD, xa = ext.x0 - 20, xb = ext.x1 + 20;
+        rect(xa, -6, xb, 0, '#7b3f1d');                                   // panel trasero de madera (z -6..0)
+        rect(-10, 0, 0, nD, '#e2e8f0');                                   // jamba de la pared izquierda / ventana (10 × 29)
+        rect(-10, nD, 0, ext.z1 + 20, '#94a3b8');                          // pared lateral con la puerta-ventana
+        rect(-10, nD, 0, nD + 148, '#7dd3fc');                             // hueco de la puerta de terraza (148 cm)
+        rect(nW, 0, nW + 64, nD, '#8c4a27', '#5b2d14', 1);                 // mueble caoba derecho (64 × 29)
+        rect(nW / 2 - 43, 0, nW / 2 + 43, 32, 'rgba(107,58,26,0.85)', '#a16207', 1);   // mueble bajo de la TV (86 × 32)
+        rect(0, 0, nW, nD, 'rgba(245,158,11,0.10)', '#f59e0b', 2);        // nicho / hueco de la TV (97 × 29)
+        ctx.font = 'bold 10px monospace'; ctx.textAlign = 'center';
+        ctx.fillStyle = '#fde68a'; ctx.fillText(`NICHO TV ${nW.toFixed(0)}×${nD.toFixed(0)} cm`, (X(0) + X(nW)) / 2, Z(nD) + (sofa ? 12 : -5));
+        ctx.fillStyle = '#e2e8f0'; ctx.font = '9px monospace';
+        ctx.fillText('mueble caoba', (X(nW) + X(nW + 64)) / 2, (Z(0) + Z(nD)) / 2 + 3);
+        ctx.fillStyle = '#e2e8f0'; ctx.fillText('panel trasero', (X(0) + X(nW)) / 2, Z(-3) + 3);
+        ctx.save(); ctx.translate(X(-5), (Z(nD + 10) + Z(nD + 140)) / 2); ctx.rotate(-Math.PI / 2); ctx.fillStyle = '#0f172a'; ctx.fillText('puerta terraza', 0, 3); ctx.restore();
+        // TV replegada / final
         const poly = (tv, st, dash, lw) => { ctx.setLineDash(dash); ctx.strokeStyle = st; ctx.lineWidth = lw; ctx.beginPath(); tv.forEach((c, i) => (i ? ctx.lineTo(X(c.x), Z(c.y)) : ctx.moveTo(X(c.x), Z(c.y)))); ctx.closePath(); ctx.stroke(); ctx.setLineDash([]); };
         const s0 = R.sw[0], s1 = R.sw[R.sw.length - 1];
         poly(s0.tv, '#e2e8f0', [4, 3], 1.4); poly(s1.tv, '#22d3ee', [], 2.2);
         const cxF = (s1.tv[0].x + s1.tv[1].x) / 2 + s1.ud.x * hw.tvD, czF = (s1.tv[0].y + s1.tv[1].y) / 2 + s1.ud.y * hw.tvD;
         ctx.strokeStyle = '#22d3ee'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(X(cxF), Z(czF)); ctx.lineTo(X(cxF + s1.ud.x * 28), Z(czF + s1.ud.y * 28)); ctx.stroke();
-        ctx.fillStyle = '#22d3ee'; ctx.textAlign = 'left'; ctx.fillText('TV final → pantalla', X(cxF + s1.ud.x * 28) + 4, Z(czF + s1.ud.y * 28));
-        ctx.fillStyle = '#e2e8f0'; ctx.textAlign = 'right'; ctx.fillText('TV replegada', X(Math.max(...s0.tv.map((c) => c.x))) - 3, Z(Math.max(...s0.tv.map((c) => c.y))) - 3); ctx.textAlign = 'left';
-        // anclaje P0
-        ctx.fillStyle = '#f43f5e'; ctx.beginPath(); ctx.arc(X(s0.P[0].x), Z(s0.P[0].y), 3, 0, 7); ctx.fill(); ctx.fillText('P0', X(s0.P[0].x) + 5, Z(s0.P[0].y) + 3);
-        // ejes y rótulos
+        ctx.fillStyle = '#22d3ee'; ctx.font = 'bold 10px monospace'; ctx.textAlign = 'center'; ctx.fillText('TV final → pantalla', X(cxF + s1.ud.x * 28), Z(czF + s1.ud.y * 28) + (s1.ud.y >= 0 === sofa ? -5 : 12));
+        // anclaje P0 con cotas
+        const P0 = s0.P[0]; ctx.fillStyle = '#f43f5e'; ctx.beginPath(); ctx.arc(X(P0.x), Z(P0.y), 3.5, 0, 7); ctx.fill();
+        ctx.fillStyle = '#fda4af'; ctx.font = 'bold 10px monospace'; ctx.textAlign = sofa ? 'right' : 'left';
+        ctx.fillText(`P0 (${P0.x.toFixed(1)}; ${P0.y.toFixed(1)})`, X(P0.x) + (sofa ? -7 : 7), Z(P0.y) + (sofa ? -9 : 14));
+        // rótulos de orientación
         ctx.fillStyle = '#94a3b8'; ctx.font = '10px monospace'; ctx.textAlign = 'center';
-        for (let x = Math.ceil(ext.x0 / 20) * 20; x <= ext.x1; x += 20) { ctx.fillText(String(x), X(x), H - 12); ctx.fillStyle = 'rgba(148,163,184,0.12)'; ctx.fillRect(X(x), Z(ext.z1), 1, Z(ext.z0) - Z(ext.z1)); ctx.fillStyle = '#94a3b8'; }
-        ctx.textAlign = 'right'; for (let z = Math.ceil(ext.z0 / 20) * 20; z <= ext.z1; z += 20) { ctx.fillText(String(z), ox - 4, Z(z) + 3); ctx.fillStyle = 'rgba(148,163,184,0.12)'; ctx.fillRect(X(ext.x0), Z(z), (ext.x1 - ext.x0) * sx, 1); ctx.fillStyle = '#94a3b8'; }
-        ctx.textAlign = 'center'; ctx.fillText('X (cm) → interior del salón', W / 2, H - 1);
-        ctx.save(); ctx.translate(9, H / 2); ctx.rotate(-Math.PI / 2); ctx.fillText('Z (cm) → hacia los sofás', 0, 0); ctx.restore();
-        ctx.textAlign = 'left'; ctx.fillStyle = '#cbd5e1'; ctx.fillText('pared trasera', X(ext.x0) + 4, Z(0) + 11); ctx.save(); ctx.translate(X(ext.x0) + 9, Z(ext.z1) + 4); ctx.rotate(Math.PI / 2); ctx.fillText('pared / ventana', 0, 0); ctx.restore();
+        ctx.fillText(sofa ? 'X (cm) ← interior del salón   |   vista desde los sofás (pared del fondo abajo)' : 'X (cm) → interior del salón   |   vista como el mini-mapa (pared del fondo arriba)', W / 2, H - 1);
+        ctx.save(); ctx.translate(9, H / 2); ctx.rotate(-Math.PI / 2); ctx.fillText(sofa ? 'Z (cm) ↑ hacia los sofás' : 'Z (cm) ↓ hacia los sofás', 0, 0); ctx.restore();
         // obstáculo actual y su margen
-        ctx.setLineDash([3, 2]); ctx.strokeStyle = '#f87171'; ctx.lineWidth = 1; const hm = OBS.size / 2 + OBS.margin; ctx.strokeRect(X(OBS.x - hm), Z(OBS.z + hm), 2 * hm * sx, 2 * hm * sx); ctx.setLineDash([]);
-        ctx.strokeStyle = '#2563eb'; ctx.lineWidth = 2.2; const h = OBS.size / 2; ctx.strokeRect(X(OBS.x - h), Z(OBS.z + h), OBS.size * sx, OBS.size * sx);
-        ctx.fillStyle = 'rgba(37,99,235,0.35)'; ctx.fillRect(X(OBS.x - h), Z(OBS.z + h), OBS.size * sx, OBS.size * sx);
-        cv.__map = { ext, sx, ox, H };
+        ctx.setLineDash([3, 2]); { const hm = OBS.size / 2 + OBS.margin; rect(OBS.x - hm, OBS.z - hm, OBS.x + hm, OBS.z + hm, null, '#f87171', 1); } ctx.setLineDash([]);
+        { const h = OBS.size / 2; rect(OBS.x - h, OBS.z - h, OBS.x + h, OBS.z + h, 'rgba(37,99,235,0.35)', '#2563eb', 2.2); }
+        cv.__map = { inv: (px, py) => (sofa ? { x: ext.x1 - (px - ox) / sx, z: ext.z0 + (H - 22 - py) / sx } : { x: ext.x0 + (px - ox) / sx, z: ext.z0 + (py - 6) / sx }) };
       }
       const refGroup = new THREE.Group(); scene.add(refGroup);
       function labelSprite(txt, color) {
@@ -7042,9 +7059,10 @@ const PHOTO_DATA = {
         const cv = document.getElementById('mapCanvas');
         cv.addEventListener('click', (e) => {
           const m = cv.__map; if (!m) return; const r = cv.getBoundingClientRect(), px = ((e.clientX - r.left) * cv.width) / r.width, py = ((e.clientY - r.top) * cv.height) / r.height;
-          const x = m.ext.x0 + (px - m.ox) / m.sx, z = m.ext.z0 + (m.H - 22 - py) / m.sx;
+          const q = m.inv(px, py), x = q.x, z = q.z;
           OBS.x = Math.round(x); OBS.z = Math.round(z); document.getElementById('obsX').value = OBS.x; document.getElementById('obsZ').value = OBS.z; rebuildObsMesh(); planUpdateInfo(); mapRefresh();
         });
+        const vs = document.getElementById('mapView'); vs.value = MAPVIEW.sofa ? 'sofa' : 'plano'; vs.addEventListener('change', () => { MAPVIEW.sofa = vs.value === 'sofa'; mapRefresh(); });
         mapRefresh();
       };
       window.__planBind = () => {
