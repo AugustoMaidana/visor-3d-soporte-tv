@@ -643,6 +643,13 @@
           <label>Margen mín. (cm) <input id="obsMargin" type="number" step="1" class="w-full bg-slate-950 border border-slate-700 rounded px-1 py-0.5 text-rose-300"></label>
           <label class="flex items-end gap-1 pb-1"><input id="obsEn" type="checkbox"> Agregar obstáculo (solo esta prueba)</label>
         </div>
+        <div class="grid grid-cols-2 gap-1.5 text-[10px] font-mono-tech text-slate-300 border-t border-slate-800 pt-1.5">
+          <label class="col-span-2 flex items-center gap-1"><input id="obs2En" type="checkbox"> Agregar 2.º obstáculo (fijo; mismo margen)</label>
+          <label>X2 (cm) <input id="obs2X" type="number" step="1" class="w-full bg-slate-950 border border-slate-700 rounded px-1 py-0.5 text-violet-300"></label>
+          <label>Z2 (cm) <input id="obs2Z" type="number" step="1" class="w-full bg-slate-950 border border-slate-700 rounded px-1 py-0.5 text-violet-300"></label>
+          <label>Lado 2 (cm) <input id="obs2Size" type="number" step="1" class="w-full bg-slate-950 border border-slate-700 rounded px-1 py-0.5 text-violet-300"></label>
+          <label>Altura 2 (cm) <input id="obs2H" type="number" step="10" class="w-full bg-slate-950 border border-slate-700 rounded px-1 py-0.5 text-violet-300"></label>
+        </div>
         <div id="obsLive" class="text-[10px] font-mono-tech text-slate-400"></div>
         <div class="flex items-center gap-2 text-[10px] font-mono-tech text-slate-300">
           <span>Criterio:</span>
@@ -6549,46 +6556,56 @@ const PHOTO_DATA = {
       // r = [θ0, θ1, θ2, α] en grados; PRM perezoso + Dijkstra + atajos
       // =========================================================================
       const OBS = { x: 80, z: 70, size: 20, h: 250, margin: 5, enabled: false };
+      const OBS2 = { x: 20, z: 90, size: 20, h: 250, enabled: false };   // segundo obstáculo (fijo; comparte el margen con el primero)
       const PLAN = { use: false, id: 0, traj: null, info: null, busy: false, goal: 'corto', key: '', final: 'vista', adv: 15, tol: 10 };
-      const obsOn = () => OBS.enabled && !OBS.ignore && activeTab === 5;   // el obstáculo solo existe en la prueba 5
+      const obsOn = () => OBS.enabled && !OBS.ignore && activeTab === 5;
+      const obs2On = () => obsOn() && OBS2.enabled;
+      const obsList = () => (obs2On() ? [OBS, OBS2] : [OBS]);   // el obstáculo solo existe en la prueba 5
       window.__planUse = false;
       window.__planId = 0;
       const obsGroup = new THREE.Group();
       scene.add(obsGroup);
-      const obsPoly = (m) => { const h = OBS.size / 2 + (m || 0); return [{ x: OBS.x - h, y: OBS.z - h }, { x: OBS.x + h, y: OBS.z - h }, { x: OBS.x + h, y: OBS.z + h }, { x: OBS.x - h, y: OBS.z + h }]; };
+      const obsPoly = (m, o) => { o = o || OBS; const h = o.size / 2 + (m || 0); return [{ x: o.x - h, y: o.z - h }, { x: o.x + h, y: o.z - h }, { x: o.x + h, y: o.z + h }, { x: o.x - h, y: o.z + h }]; };
       // Altura: el obstáculo solo interfiere si su tope + margen alcanza la parte más baja del conjunto (base de la TV) o la altura de las barras (zVesa).
       const tvBottomY = () => params.zVesa + (hw.vesaOffZ || 0) - hw.tvH / 2, barBottomY = () => params.zVesa - 1.5;
-      const obsHitsTV = () => OBS.h + OBS.margin > tvBottomY(), obsHitsBars = () => OBS.h + OBS.margin > barBottomY();
-      const obsKey = () => JSON.stringify([OBS.x, OBS.z, OBS.size, OBS.h, OBS.margin, OBS.enabled, PLAN.final, PLAN.adv, PLAN.tol, params, hw.L1, hw.L2, hw.L3, hw.tvW, hw.tvD, hw.mountWall]);
+      const obsHitsTV = (o) => (o || OBS).h + OBS.margin > tvBottomY(), obsHitsBars = (o) => (o || OBS).h + OBS.margin > barBottomY();
+      const obsKey = () => JSON.stringify([OBS2.enabled, OBS2.x, OBS2.z, OBS2.size, OBS2.h, OBS.x, OBS.z, OBS.size, OBS.h, OBS.margin, OBS.enabled, PLAN.final, PLAN.adv, PLAN.tol, params, hw.L1, hw.L2, hw.L3, hw.tvW, hw.tvD, hw.mountWall]);
       function rebuildObsMesh() {
         clearGroup(obsGroup);
-        const g = new THREE.BoxGeometry(OBS.size, OBS.h, OBS.size);
-        const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0x151515, roughness: 0.45, metalness: 0.2 }));
-        m.position.set(OBS.x, OBS.h / 2, OBS.z);
-        obsGroup.add(m);
-        const gm = new THREE.BoxGeometry(OBS.size + 2 * OBS.margin, 0.6, OBS.size + 2 * OBS.margin);
-        const halo = new THREE.Mesh(gm, new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.35 }));
-        halo.position.set(OBS.x, 0.4, OBS.z);
-        obsGroup.add(halo);
-        const halo2 = halo.clone(); halo2.position.y = params.zVesa; halo2.material = halo.material.clone(); halo2.material.opacity = 0.18;
-        obsGroup.add(halo2);
+        [OBS, OBS2].forEach((o, i) => {
+          if (i && !OBS2.enabled) return;
+          const g = new THREE.BoxGeometry(o.size, o.h, o.size);
+          const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0x151515, roughness: 0.45, metalness: 0.2 }));
+          m.position.set(o.x, o.h / 2, o.z);
+          obsGroup.add(m);
+          const gm = new THREE.BoxGeometry(o.size + 2 * OBS.margin, 0.6, o.size + 2 * OBS.margin);
+          const halo = new THREE.Mesh(gm, new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.35 }));
+          halo.position.set(o.x, 0.4, o.z);
+          obsGroup.add(halo);
+          const halo2 = halo.clone(); halo2.position.y = params.zVesa; halo2.material = halo.material.clone(); halo2.material.opacity = 0.18;
+          obsGroup.add(halo2);
+        });
       }
       function obsClear(st) {
         if (!obsOn()) return 999;
-        const poly = obsPoly(0);
         let c = 999;
-        if (obsHitsTV()) c = satPolygonsSignedDist(st.corners, poly);
-        if (obsHitsBars()) { const segs = [[st.P0, st.P1], [st.P1, st.P2], [st.P2, st.P3]]; for (const s of segs) c = Math.min(c, segmentToPolygonDist(s[0], s[1], poly) - 1.2); }
+        for (const o of obsList()) {
+          const poly = obsPoly(0, o);
+          if (obsHitsTV(o)) c = Math.min(c, satPolygonsSignedDist(st.corners, poly));
+          if (obsHitsBars(o)) { const segs = [[st.P0, st.P1], [st.P1, st.P2], [st.P2, st.P3]]; for (const s of segs) c = Math.min(c, segmentToPolygonDist(s[0], s[1], poly) - 1.2); }
+        }
         return c;
       }
       window.__drawObs = (ctx, tx, ty, scale) => {
         if (!obsOn()) return;
-        const p = obsPoly(0), q = obsPoly(OBS.margin);
         ctx.save();
+        obsList().forEach((o) => {
+        const p = obsPoly(0, o), q = obsPoly(OBS.margin, o);
         ctx.setLineDash([3, 2]); ctx.strokeStyle = 'rgba(239,68,68,0.9)'; ctx.lineWidth = 1;
         ctx.beginPath(); q.forEach((c, i) => (i ? ctx.lineTo(tx(c.x), ty(c.y)) : ctx.moveTo(tx(c.x), ty(c.y)))); ctx.closePath(); ctx.stroke();
         ctx.setLineDash([]); ctx.fillStyle = 'rgba(30,30,30,0.95)'; ctx.strokeStyle = '#f59e0b';
         ctx.beginPath(); p.forEach((c, i) => (i ? ctx.lineTo(tx(c.x), ty(c.y)) : ctx.moveTo(tx(c.x), ty(c.y)))); ctx.closePath(); ctx.fill(); ctx.stroke();
+        });
         ctx.restore();
       };
       const wallN = () => (hw.mountWall === 'right' ? { x: -1, y: 0 } : hw.mountWall === 'back' ? { x: 0, y: 1 } : { x: 1, y: 0 });
@@ -6613,8 +6630,9 @@ const PHOTO_DATA = {
         if (r[3] < 10 || r[3] > 170) return null;
         const f = planFK(r), n = wallN(), P0 = f.P0;
         for (const P of [f.P1, f.P2, f.P3]) { if ((P.x - P0.x) * n.x + (P.y - P0.y) * n.y < -0.5 || P.y < 0.5) return null; }
-        if (obsOn() && obsHitsBars()) {
-          const poly = obsPoly(0), lim = OBS.margin + 1.2;
+        if (obsOn()) for (const o of obsList()) {
+          if (!obsHitsBars(o)) continue;
+          const poly = obsPoly(0, o), lim = OBS.margin + 1.2;
           if (segmentToPolygonDist(f.P0, f.P1, poly) < lim || segmentToPolygonDist(f.P1, f.P2, poly) < lim || segmentToPolygonDist(f.P2, f.P3, poly) < lim) return null;
         }
         const st = solveKinematics({ x3: f.P3.x, y3: f.P3.y, theta: f.theta, alpha: r[3], tilt: params.tilt }, { allowAutoPivotAlpha: false, lockedP2: f.P2 });
@@ -6887,7 +6905,7 @@ const PHOTO_DATA = {
           lengths_cm: [hw.L1, hw.L2, hw.L3], duration_s: MOT.dur, sample_rate_hz: 20,
           convention: 'theta0 = L1 respecto a la normal de la pared; theta1 = L2 respecto a L1; theta2 = L3 respecto a L2; theta3 = giro del plano de la TV respecto a la perpendicular a L3 (alpha-90). Grados; + hacia +Y del plano.',
           joints: ['theta0_deg', 'theta1_deg', 'theta2_deg', 'theta3_deg'],
-          criterion: PLAN.info && PLAN.info.goal, obstacle: OBS.enabled ? { x: OBS.x, z: OBS.z, size: OBS.size, height: OBS.h, margin_cm: OBS.margin } : null,
+          criterion: PLAN.info && PLAN.info.goal, obstacle: OBS.enabled ? { x: OBS.x, z: OBS.z, size: OBS.size, height: OBS.h, margin_cm: OBS.margin } : null, obstacle2: OBS.enabled && OBS2.enabled ? { x: OBS2.x, z: OBS2.z, size: OBS2.size, height: OBS2.h } : null,
           min_clearance_cm: +mt.minc.toFixed(2), final_P3_cm: mt.fin, joint_range_deg: [0, 1, 2, 3].map((i) => { const v = PLAN.traj.map((r) => (i === 3 ? r[3] - 90 : r[i])); return [+Math.min.apply(null, v).toFixed(2), +Math.max.apply(null, v).toFixed(2)]; }),
           samples_t_theta0_theta1_theta2_theta3: planSeries(0.05),
           r_traj_deg: PLAN.traj.map((r) => r.map((v) => +v.toFixed(4))),
@@ -6910,7 +6928,7 @@ const PHOTO_DATA = {
       const MAP = { data: null, key: '', busy: false, cancel: false, show: true };
       const mapGroup = new THREE.Group(); scene.add(mapGroup);
       const MAPCOL = { '.': [190, 235, 200], I: [250, 170, 170], B: [250, 200, 110], F: [200, 200, 200] };
-      const mapKey = () => JSON.stringify([params, hw.L1, hw.L2, hw.L3, hw.tvW, hw.tvD, hw.mountWall, PLAN.final, PLAN.adv, PLAN.tol, PLAN.goal, OBS.size, OBS.margin, MAP.data && MAP.data.cfg]);
+      const mapKey = () => JSON.stringify([params, hw.L1, hw.L2, hw.L3, hw.tvW, hw.tvD, hw.mountWall, PLAN.final, PLAN.adv, PLAN.tol, PLAN.goal, OBS.size, OBS.margin, OBS2.enabled, OBS2.x, OBS2.z, OBS2.size, OBS2.h, MAP.data && MAP.data.cfg]);
       function mapClassify(msg) { return /inicial/.test(msg) ? 'I' : /pose final/.test(msg) ? 'F' : 'B'; }
       function rebuildMapMesh() {
         clearGroup(mapGroup);
@@ -7012,6 +7030,7 @@ const PHOTO_DATA = {
         // obstáculo actual y su margen
         ctx.setLineDash([3, 2]); { const hm = OBS.size / 2 + OBS.margin; rect(OBS.x - hm, OBS.z - hm, OBS.x + hm, OBS.z + hm, null, '#f87171', 1); } ctx.setLineDash([]);
         { const h = OBS.size / 2; rect(OBS.x - h, OBS.z - h, OBS.x + h, OBS.z + h, 'rgba(37,99,235,0.35)', '#2563eb', 2.2); }
+        if (OBS2.enabled) { const hm = OBS2.size / 2 + OBS.margin, h = OBS2.size / 2; ctx.setLineDash([3, 2]); rect(OBS2.x - hm, OBS2.z - hm, OBS2.x + hm, OBS2.z + hm, null, '#f87171', 1); ctx.setLineDash([]); rect(OBS2.x - h, OBS2.z - h, OBS2.x + h, OBS2.z + h, 'rgba(168,85,247,0.4)', '#a855f7', 2.2); ctx.fillStyle = '#d8b4fe'; ctx.font = 'bold 9px monospace'; ctx.textAlign = 'center'; ctx.fillText('obst. 2', X(OBS2.x), Z(OBS2.z) + 3); }
         cv.__map = { inv: (px, py) => (sofa ? { x: ext.x1 - (px - ox) / sx, z: ext.z0 + (H - 22 - py) / sx } : { x: ext.x0 + (px - ox) / sx, z: ext.z0 + (py - 6) / sx }) };
       }
       const refGroup = new THREE.Group(); scene.add(refGroup);
@@ -7100,6 +7119,9 @@ const PHOTO_DATA = {
         if (window.__planBound) return; window.__planBound = true;
         const num = (id, k, min) => { const el = document.getElementById(id); el.value = OBS[k]; el.addEventListener('input', () => { const v = parseFloat(el.value); if (isFinite(v) && v >= min) { OBS[k] = v; rebuildObsMesh(); planUpdateInfo(); mapRefresh(); } }); };
         num('obsX', 'x', -1e4); num('obsZ', 'z', -1e4); num('obsSize', 'size', 2); num('obsH', 'h', 10); num('obsMargin', 'margin', 0);
+        const num2 = (id, k, min) => { const el = document.getElementById(id); el.value = OBS2[k]; el.addEventListener('input', () => { const v = parseFloat(el.value); if (isFinite(v) && v >= min) { OBS2[k] = v; rebuildObsMesh(); planUpdateInfo(); mapRefresh(); } }); };
+        num2('obs2X', 'x', -1e4); num2('obs2Z', 'z', -1e4); num2('obs2Size', 'size', 2); num2('obs2H', 'h', 10);
+        { const e2 = document.getElementById('obs2En'); e2.checked = OBS2.enabled; e2.addEventListener('change', () => { OBS2.enabled = e2.checked; rebuildObsMesh(); planUpdateInfo(); mapRefresh(); }); }
         const en = document.getElementById('obsEn'); en.checked = OBS.enabled; en.addEventListener('change', () => { OBS.enabled = en.checked; rebuildObsMesh(); planUpdateInfo(); });
         document.getElementById('planGoal').addEventListener('change', (e) => (PLAN.goal = e.target.value));
         document.getElementById('planUse').addEventListener('change', (e) => setPlanUse(e.target.checked));
@@ -7125,7 +7147,7 @@ const PHOTO_DATA = {
         const adv = document.getElementById('planAdv'); adv.value = PLAN.adv; adv.addEventListener('input', () => { const v = parseFloat(adv.value); if (isFinite(v) && v >= 0) PLAN.adv = v; });
         rebuildObsMesh(); planUpdateInfo();
       };
-      window.__planDebug = { refGroup, mapRefs, FINAL_CACHE, MAP, mapRun, planExportJSON, planExportC, planSeries, planImport, trajMetrics, viewMetrics, planFK, stateToR, planEval, planRun, OBS, PLAN, nominalPoses, solveKinematics, getPoseAtT };
+      window.__planDebug = { OBS2, refGroup, mapRefs, FINAL_CACHE, MAP, mapRun, planExportJSON, planExportC, planSeries, planImport, trajMetrics, viewMetrics, planFK, stateToR, planEval, planRun, OBS, PLAN, nominalPoses, solveKinematics, getPoseAtT };
 
       function drawMomentDiagram(mMax, rzTotal) {
         const c = document.getElementById('diagramCanvas');
